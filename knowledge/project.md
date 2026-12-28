@@ -15,11 +15,11 @@ method:
 template:
   name: Vorlage Projekt-Wissensdokument
   version: 0.3
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/project
+  url: https://dhcraft.org/Promptotyping/templates/project.md
 knowledge-sources:
   institutions:
     Institut für Romanistik, Universität Graz: https://romanistik.uni-graz.at
-    Research Group on Adjective-Adverb Interfaces in Romance: https://adjective-adverb.uni-graz.at/en/
+    Research Group on Adjective-Adverb Interfaces in Romance: https://adjective-adverb.uni-graz.at/
     Zentrum für Informationsmodellierung, Universität Graz: https://informationsmodellierung.uni-graz.at
     FWF Austrian Science Fund: https://www.fwf.ac.at
   standards:
@@ -38,7 +38,7 @@ The archive holds the TEI corpora, bibliographies, RDF, ontology, schema and doc
 
 ## Wider context
 
-The database comes from a collaboration of the Department of Romance Studies and the Centre for Information Modelling (ZIM), both at the University of Graz. It belongs to the work of the Research Group on Adjective-Adverb Interfaces in Romance, which has studied adjectives in adverbial function, adjectives as discourse markers and adverbial prepositional phrases since 2002. From 2017 to 2019 the FWF pilot programme Open Research Data (ORD 66-VO) funded the database. The department's project lead and a linguist coordinated data collection and the linguistic categories, and ZIM, with Christopher Pollin as one of the two developers, built the annotation tool, the TEI subset, the ontology, the RDF transformation and the search. The site names 2020 as publication date and version 1.0. According to the website each corpus is complete, and new corpora may be added in the future. The research group's website names the Institute for Digital Humanities of the University of Graz as the unit that manages and publishes the database in GAMS, gives 2021 as the last update and mentions two follow-up FWF projects of the group (P 30751, P 37209) that continue to contribute datasets. No publication describes a versioning scheme or planned corrections. The project papers place long-term preservation with GAMS and require that institutions guarantee access (Gerhalter et al. 2018, p. 306).
+The database comes from a collaboration of the Department of Romance Studies and the Centre for Information Modelling (ZIM), both at the University of Graz. It belongs to the work of the Research Group on Adjective-Adverb Interfaces in Romance, which has studied adjectives in adverbial function, adjectives as discourse markers and adverbial prepositional phrases since 2002. From 2017 to 2019 the FWF pilot programme Open Research Data (ORD 66-VO) funded the database. The department's project lead and a linguist coordinated data collection and the linguistic categories, and ZIM, with Christopher Pollin as one of the two developers, built the annotation tool, the TEI subset, the ontology, the RDF transformation and the search. The site names 2020 as publication date and version 1.0. According to the website each corpus is complete, and new corpora may be added in the future. The research group's website names the Institute for Digital Humanities of the University of Graz as the unit that manages and publishes the database in GAMS, gives 2021 as the last update, and lists the FWF project P 30751 as completed (2018–2022) and P 37209 as current (read on 2026-12-28). No publication describes a versioning scheme or planned corrections. The project papers place long-term preservation with GAMS and require that institutions guarantee access (Gerhalter et al. 2018, p. 306).
 
 The project publications describe corpus, annotation and semantic model, and the annotation model itself is published on Zenodo:
 
@@ -47,7 +47,7 @@ The project publications describe corpus, annotation and semantic model, and the
 - Gerhalter, Katharina / Hummel, Martin / Pollin, Christopher / Schneider, Gerlinde (2018): "Compilation and Annotation of Adjective-Adverb Interfaces in Romance. Towards a multilingual Open Access Corpus". CHIMERA 5 (2), 305–311. https://doi.org/10.15366/chimera2018.5.2.009
 - Gerhalter, Katharina (2021): Annotation Model. Criteria for Linguistic Categorization in the Database "Adjective-Adverb Interfaces in Romance". 2nd version. Zenodo. https://doi.org/10.5281/zenodo.4447209 (1st version 2020, https://doi.org/10.5281/zenodo.4030346)
 
-The website of the research group also lists a review of the database in Revista Internacional de Lingüística Iberoamericana 21 (42), 2023, https://doi.org/10.31819/rili-2023-214225, which was not available in full text for this archive.
+The website of the research group also lists a review of the database in Revista Internacional de Lingüística Iberoamericana 21 (42), dated 2024 there, https://doi.org/10.31819/rili-2023-214225, which was not available in full text for this archive.
 
 ## What it is about
 

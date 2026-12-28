@@ -15,7 +15,7 @@ method:
 template:
   name: Vorlage Datengrundlage
   version: 0.3
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/data
+  url: https://dhcraft.org/Promptotyping/templates/data.md
 knowledge-sources:
   institutions:
     Institut für Romanistik, Universität Graz: https://romanistik.uni-graz.at
@@ -171,8 +171,9 @@ These properties were found by `02_analyze.py` or by the check named with the pr
 - Single syntagms contain no tagged adverb, in Fr_A_DHAA, Pt_APM_DeG, Ro_ADP_aaif, Lt_P_aaif and It_A_aaif, although the model makes this tag obligatory. The search interface leaves them out.
 - Line breaks of the sources stand as the literal text `<lb/>` in Sp_A_CDH, Sp_AP_SH3, Fr_A_Web and It_A_aaif.
 - One word each in Pt_APM_DeG and Sp_AP_Cordiam was not converted and stands in the text in the bracket notation of the Word tool.
-- Some Fr_A_DHAA examples have no meaning. Four examples of It_A_aaif have a note in Standard Italian that is marked as German.
+- About one in seven Fr_A_DHAA examples has no meaning (counted in the interface data on 2026-12-28). Four examples of It_A_aaif have a note in Standard Italian that is marked as German.
 - The RDF states `reduplicated` and `prepositionalPhrase` as false for every adverb of Fr_A_DHAA, although this corpus does not annotate either category. These values must not be read as findings.
+- The suggested citations in the headers of Fr_A_Web, Lt_P_aaif, Ro_ADP_aaif and Sp_AP_Cordiam name the host `gams.unigraz.at` instead of `gams.uni-graz.at`, and that of Ro_ADP_aaif also names the object `o:aaif.roadpdaaif` instead of `o:aaif.roadpaaif`. A request to one of these addresses was answered with 403 on 2026-12-28. The search interface shows them corrected.
 - Single examples are identical in text, annotation and source.
 - Single sources have no usable date. The Fr_A_Web bibliography contains empty dates and typing errors such as `17.6.014`, `18.8.82015` and `12.10.2105`, and the bibliographies of Fr_A_DHAA and Lt_P_aaif contain empty dates. Found while preparing the search interface on 2026-12-28.
 - Lemma IRIs carry no language, so lemmas of equal spelling in different languages share one node, for example Spanish and Portuguese `alto`. The project publications define a lemma as a normalised form within one language and describe cross-language lemma search only for identically spelled prepositions such as `de`, so the shared node is a side effect of the IRI pattern. The search matches lemma text and is not affected. Lemmas with spaces give invalid IRIs, among them multi-word verb lemmas in Ro_ADP_aaif and trailing spaces in Fr_A_DHAA. One Romanian lemma contains a remnant of the Word bracket notation.

@@ -15,7 +15,7 @@ generated-with: Claude Code (Claude Opus 5.5)
 template:
   name: Vorlage Journal
   version: 0.4
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/journal
+  url: https://dhcraft.org/Promptotyping/templates/journal.md
 related: [project.md, specification.md]
 ---
 
@@ -25,15 +25,28 @@ This journal is the curated backward-looking provenance index of the archive. Cu
 
 ## Open
 
-- Questions for the linguists of the Department of Romance Studies. Are the explanations and chosen examples of the Annotation view correct, what does the verb code `x` of Fr_A_DHAA mean, are round years such as 1100 and 1200 exact dates, and should the doubts recorded in `note` be visible?
+- Questions for the linguists of the Department of Romance Studies. Are the explanations and chosen examples of the Annotation view correct, what does the verb code `x` of Fr_A_DHAA mean, are round years such as 1100 and 1200 exact dates, and should the doubts recorded in `note` be visible? Do the examples from the USA belong under "Spanish America, all", and are values that a header does not list mistakes?
 - Before the texts are published, the terms of Frantext, CDH, CORDIAM and the web sources and the first names spoken in the Brazilian interviews have to be considered.
-- The defects of the TEI have not been reported to the data owners.
+- The defects of the TEI have not been reported to the data owners, among them the wrong addresses in four suggested citations.
+- The interface numbers the examples itself and does not name the entry in the published RDF, so a citation cannot be matched with it. Whether that is needed is not decided.
+- The Brazilian corpus separates spoken and written text, which its header names as a purpose. The interface data hold the text type, no view uses it.
+- Whether the copy for GAMS is deployed is decided in `ZIMLAB/aaif`.
 - No linguist has worked with the interface on a research question of their own.
 - Requirements 6 to 9 in [specification.md](specification.md#search-interface) are a proposal and wait for the operator.
 - The assessment in [data.md](data.md#what-the-data-support) has not been read by the linguists of the Department of Romance Studies.
 - Decision of the operator on the interface in `explorer/`, described in [design.md](design.md). Publishing it would put the example texts on GitHub Pages in prepared form, which goes beyond the aggregated counts of [ADR-9](specification.md#adr-9-derived-counts-and-a-profile-view-on-github-pages), and would require `explorer/data/` to be versioned or built by a GitHub Action.
 
 ## Entries
+
+### 2026-12-28 Curation of all documents with an independent review
+
+- Kind: against the project (main agent), review (a subagent with fresh context, read-only), and grounding of web addresses only.
+- Found by the review: the comparison dropped a condition on the compared category without saying so and could show a choice that was not applied, the start heading called adverbs with a suffix adjectives, the opened example did not name its corpus, the export held two TEI codes, the Annotation view did not say that its explanations are unchecked, and four suggested citations have wrong addresses. Several sentences in [design.md](design.md), [testing.md](testing.md) and [specification.md](specification.md) promised more than the code did.
+- Found by a new test: the key `/` did not reach the search field after a click on a filter.
+- Found by the main agent: the addresses of the templates and of the research group's website had moved, and one of the two FWF projects named as contributing is completed.
+- Corrected: interface, tests and the statements in question. The tests now fail without axe-core, compare two numbers as shown and cover the resting condition.
+- Left open: the points marked for linguists and operator under Open.
+- Evidence: `06_check_explorer.py`, `tests/explorer_data_damage.py`, `03_verify.py` and `tests/explorer_ui.cjs` in Chromium, Firefox and WebKit passed after the corrections.
 
 ### 2026-12-28 Rebuild of the interface after a review of every view
 

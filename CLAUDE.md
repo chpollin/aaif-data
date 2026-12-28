@@ -1,4 +1,4 @@
-<!-- template: Vorlage Action-Layer v0.5, https://dhcraft.org/Promptotyping/promptotyping-document/action-layer -->
+<!-- template: Vorlage Action-Layer v0.5, https://dhcraft.org/Promptotyping/templates/action-layer.md -->
 
 # Project instructions for the AAIF data archive
 

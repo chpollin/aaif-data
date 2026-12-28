@@ -12,7 +12,7 @@ updated: 2026-12-28
 template:
   name: Vorlage Domänenwissen
   version: 0.3
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/domain-knowledge
+  url: https://dhcraft.org/Promptotyping/templates/domain-knowledge.md
 language: en
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)

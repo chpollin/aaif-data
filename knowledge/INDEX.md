@@ -16,7 +16,7 @@ method:
 template:
   name: Vorlage Index
   version: 0.4
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/index
+  url: https://dhcraft.org/Promptotyping/templates/index.md
 related: [project.md, data.md, annotation-model.md, specification.md, testing.md, design.md, journal.md]
 ---
 

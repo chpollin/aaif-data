@@ -15,7 +15,7 @@ method:
 template:
   name: Vorlage Specification
   version: 0.3
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/specification
+  url: https://dhcraft.org/Promptotyping/templates/specification.md
 related: [project.md, data.md, testing.md, design.md]
 ---
 
@@ -38,9 +38,9 @@ The archive has to keep a verifiable, complete and unchanged copy of the AAIF da
 These requirements were written down after the variant in `explorer/` was built and are a proposal until the operator accepts them (agent, 2026-12-28).
 
 6. Every tagged adverb of the TEI can be found by verb, preposition, adverb, words in the text, author or title, corpus, period, region and annotation category. Met when `06_check_explorer.py` finds no difference between interface data and TEI.
-7. A number that is offered as a choice equals the number of examples the choice leads to. Met when the comparisons in `tests/explorer_ui.cjs` agree.
-8. Every example shows its source and corpus, has an address of its own and can be exported.
-9. The interface says where numbers reflect the collection and where a corpus did not record a value.
+7. A number that is offered as a choice equals the number of examples the choice leads to. Where values of one group are combined, it equals the examples with this value. Met when the comparisons in `tests/explorer_ui.cjs` agree.
+8. Every example shows its source and corpus, has an address of its own and can be exported. Met when `tests/explorer_ui.cjs` finds an example again by the link in the export, and the export holds its corpus.
+9. The interface says where numbers reflect the collection and where a corpus did not record a value. Judged by reading the views, no test covers it.
 
 As a linguist I want to find all examples in which a verb occurs with a certain adverb, read them with their source and take them into my own work, so that I can support or question a description with evidence. As a lexicographer I want to see with which verbs an adverb is recorded, since when and in which meaning.
 
@@ -93,7 +93,7 @@ Counts the categories of every tagged adverb per corpus from the TEI, separately
 
 ### ADR-1 Archive and analysis without correction
 
-The data carries defects that a correction could remove. The archive keeps the data as GAMS delivered it and documents its properties, corrections stay with the data owners in GAMS (operator decision 2026-09-24). Every finding goes to [data.md](data.md#known-properties), no derived corrected files are produced. The search interface repairs single characters for display in its own generated data, which is no corrected version of the archive ([ADR-10](#adr-10-search-interface-from-the-tei-as-an-unpublished-variant)).
+The data carries defects that a correction could remove. The archive keeps the data as GAMS delivered it and documents its properties, corrections stay with the data owners in GAMS (operator decision 2026-09-24). Every finding goes to [data.md](data.md#known-properties), no derived corrected files are produced. The search interface repairs single characters and the addresses in four suggested citations for display in its own generated data, which is no corrected version of the archive ([ADR-10](#adr-10-search-interface-from-the-tei-as-an-unpublished-variant)).
 
 ### ADR-2 Data knowledge is canonical here
 
