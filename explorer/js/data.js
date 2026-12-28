@@ -418,10 +418,16 @@ const GENDER = { m: 'masculine', f: 'feminine', n: 'neuter', u: '' };
 const NUMBER = { s: 'singular', p: 'plural', u: '' };
 const join = (...parts) => parts.filter(Boolean).join(' ');
 
+const VERB_TYPES = { t: 'transitive', i: 'intransitive', r: 'reflexive' };
+const agreementOf = (code) => join(GENDER[code[0]], NUMBER[code[1]]);
+
+/** The code of a verb or a subject in words, for the export. */
+export const featuresOf = ([type, , , code]) => (type === 'v' ? VERB_TYPES[code[0]] ?? 'type not explained' : agreementOf(code) || 'not specified');
+
 /** Spells the code of an annotated word out as lines of a gloss. */
 export function gloss([type, , , code, flags]) {
   const hidden = flags.includes('h');
-  const agreement = join(GENDER[code[0]], NUMBER[code[1]]);
+  const agreement = agreementOf(code);
   if (type === 'a') {
     const v = (key) => {
       const { position, values } = db.category[key];
@@ -438,7 +444,7 @@ export function gloss([type, , , code, flags]) {
     ].filter(Boolean);
   }
   if (type === 'v') {
-    const kind = { t: 'transitive', i: 'intransitive', r: 'reflexive' }[code[0]];
+    const kind = VERB_TYPES[code[0]];
     return [join(kind, 'verb'), hidden && 'left out in the text'].filter(Boolean);
   }
   if (type === 's') return [hidden ? 'unexpressed subject' : 'subject', agreement].filter(Boolean);

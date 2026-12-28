@@ -66,6 +66,12 @@ CITATIONS = {
     "l\N{RIGHT SINGLE QUOTATION MARK}adjectif-adverbe. 2nd version. AAIF-Database."
 }
 
+# Addresses in the suggested citations of four corpora that lead nowhere, with the right ones.
+CITED_ADDRESSES = {
+    "gams.unigraz.at": "gams.uni-graz.at",
+    "o:aaif.roadpdaaif": "o:aaif.roadpaaif",
+}
+
 categories = importlib.import_module("04_export").CATEGORIES
 
 
@@ -143,7 +149,15 @@ def _sources(path: Path, corpus: str) -> dict[str, list]:
 def _source(sources: dict[str, list], key: str) -> list:
     """Record of a reference. Some references of Fr_A_Web have remnants after the identifier."""
     record = sources.get(key) or sources.get(key.partition(" ")[0])
-    return record or ["", key, "", None, "", "", ""]
+    return record or [
+        "",
+        f"{key}, not in the list of sources" if key else "",
+        "",
+        None,
+        "",
+        "",
+        "",
+    ]
 
 
 def _tokens(node: etree._Element, unit: etree._Element | None = None) -> list[tuple]:
@@ -276,13 +290,16 @@ def _write(name: str, payload: object) -> None:
 def _corpus_meta(root: etree._Element, profile: dict) -> dict:
     header = root.find(f"{TEI}teiHeader")
     refs = [r for r in header.iter(f"{TEI}ref") if r.get("type") == "citation"]
+    citation = _text(refs[0]) if refs else CITATIONS.get(profile["key"], "")
+    for wrong, right in CITED_ADDRESSES.items():
+        citation = citation.replace(wrong, right)
     return {
         "key": profile["key"],
         "abbreviation": profile["abbreviation"],
         "title": profile["title"],
         "language": profile["language"],
         "note": _text(header.find(f".//{TEI}notesStmt/{TEI}note")),
-        "citation": _text(refs[0]) if refs else CITATIONS.get(profile["key"], ""),
+        "citation": citation,
         "declared": profile["declared"],
     }
 

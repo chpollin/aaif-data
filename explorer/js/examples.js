@@ -1,7 +1,7 @@
 // Start view: describe a construction, see where it was collected, read the lines.
 import {
   AMERICA, CATEGORY_KEYS, COLLECTED, CORPUS_NAMES, CORPUS_ORDER, EPOCHS, LANGUAGES, MEANINGS, ORDERS, db, everything, exampleId, fold,
-  meaningOf, onTexts, order, plainText, regionName, run, source, valueLabel, verbsOf, yearLabel,
+  featuresOf, meaningOf, onTexts, order, plainText, regionName, run, source, valueLabel, verbsOf, yearLabel,
 } from './data.js';
 import {
   announce, chips, citation, conditions, copyButton, dot, download, exampleLink, examplesLabel, filtersOf, fmt, glossed, h, hideTip, href, marked, nothingIn, reference,
@@ -75,7 +75,7 @@ function build(root, go) {
     next?.focus();
   } });
   const lead = h('p', { class: 'lead' }, 'Adjectives also serve as adverbs, as in ', h('i', {}, 'parler haut'), ' or ', h('i', {}, 'hablar claro'),
-    '. Nine annotated corpora show how, from Early Latin to the French of web forums.');
+    '. Nine annotated corpora show how, from Early Latin to the French of web forums. Each annotated adverb counts as one example, among them adverbs with a suffix such as ', h('i', {}, 'claramente'), '.');
   const empty = h('div', { class: 'notice' });
   const after = h('p', { class: 'notice' });
   const filterToggle = h('button', { type: 'button', class: 'button filter-toggle', 'aria-expanded': 'false', onclick: () => {
@@ -161,7 +161,7 @@ function build(root, go) {
     lead.hidden = filtered;
     compare.hidden = !filtered || !v.ordered.length || Boolean(query.example);
     compare.setAttribute('href', href('compare', { ...query, corpus: [], order: '', example: '' }));
-    count.replaceChildren(...(waiting ? ['Searching the texts'] : [examplesLabel(v.result.hits.length), !filtered && h('span', {}, ' of adjectives used as adverbs')].filter(Boolean)));
+    count.replaceChildren(...(waiting ? ['Searching the texts'] : [examplesLabel(v.result.hits.length), !filtered && h('span', {}, ' of adverbs based on adjectives')].filter(Boolean)));
     announce(count.textContent);
     labelToggle();
     sort.closest('label').hidden = v.ordered.length < 2;
@@ -560,7 +560,7 @@ function detail(item, i, v) {
     h('div', { class: 'about' },
       meaning && h('p', { class: 'meaning' }, `${meaning.label}: `, h('span', { lang: meaning.lang }, meaning.text)),
       h('p', { class: 'source' },
-        r.url ? h('a', { href: r.url, rel: 'noreferrer' }, r.name) : h('strong', {}, r.name), `, ${[r.date, r.place, r.region].filter(Boolean).join(', ')}`),
+        r.url ? h('a', { href: r.url, rel: 'noreferrer' }, r.name) : h('strong', {}, r.name), `, ${[r.date, r.place, r.region].filter(Boolean).join(', ')}. Corpus: `, h('a', { href: href('corpora', { open: key }) }, CORPUS_NAMES[key])),
       h('div', { class: 'actions' },
         copyButton('Copy with reference', () => citation(i)),
         copyButton('Copy link', () => exampleLink(i)),
@@ -627,8 +627,8 @@ function exportCsv(v, excel) {
     const of = (type) => segments.filter((x) => x[0] === type && typeof x !== 'string');
     return [exampleId(i), exampleLink(i), meta.abbreviation, meta.language].map(cell).concat(text(s.date), cell(regionName(s.place)), text(s.author), text(s.title || s.url), text(cited),
       text(left + words(segments.slice(0, at))), text(segments[at][1]), text(words(segments.slice(at + 1)) + right), cell(db.lemmas[db.lemmaOf[i]]),
-      cell(of('v').map((x) => x[1]).join(' ')), cell(verbsOf(unit).join(', ')), cell(of('v').map((x) => x[3]).join(' ')),
-      cell(of('s').map((x) => x[1] || '∅').join(' ')), cell(of('s').map((x) => x[3]).join(' ')), cell(db.preps[db.units[unit][3]]), cell(of('t').map((x) => x[1]).join(' ')),
+      cell(of('v').map((x) => x[1]).join(' ')), cell(verbsOf(unit).join(', ')), cell(of('v').map(featuresOf).join(' + ')),
+      cell(of('s').map((x) => x[1] || '∅').join(' ')), cell(of('s').map(featuresOf).join(' + ')), cell(db.preps[db.units[unit][3]]), cell(of('t').map((x) => x[1]).join(' ')),
       ...CATEGORY_KEYS.map((key) => cell(valueLabel(key, db.valueOf[key][db.codeOf[i]]))), cell(db.meanings[db.units[unit][4]]), cell(meta.citation)).join(separator);
   });
   const name = fold(conditions(v.query).map((c) => c.label).join('-')).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60);

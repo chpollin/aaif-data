@@ -1,6 +1,6 @@
 // Drives the search interface in a real browser and compares every promise it makes with what follows.
 // Usage: node tests/explorer_ui.cjs <chromium|firefox|webkit> <address of explorer/>
-// Needs playwright, and axe-core for the accessibility rules, through NODE_PATH.
+// Needs playwright and axe-core through NODE_PATH.
 const fs = require('fs');
 const playwright = require('playwright');
 
@@ -61,6 +61,19 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
     return bad;
   });
   check('every filter count equals its result', !wrong.length, wrong.slice(0, 3).join(' | '));
+
+  // The numbers as they stand on the screen, for a first value and for one added to it.
+  await open('#examples?adverb=haut');
+  const row = (name) => page.locator('.facet', { has: page.locator(`.name:text-is("${name}")`) });
+  const promised = digits(await row('Verb').first().locator('.count').textContent());
+  await row('Verb').first().click();
+  await settle();
+  check('a filter leads to the number shown beside it', (await total()) === promised, promised);
+  const added = digits(await row('Verb and subject').first().locator('.count').textContent());
+  await row('Verb and subject').first().click();
+  await settle();
+  check('a second value of a group adds the number shown beside it', (await total()) === promised + added, `${promised} ${added}`);
+  await open('#examples');
 
   const slow = await page.evaluate(async () => {
     const { run, order, ORDERS } = await import('./js/data.js');
@@ -144,6 +157,8 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   check('the file is named after the selection', name === 'aaif-fabla-quedo.csv', name);
   const cells = (row, separator) => row.split(`"${separator}"`).length;
   check('every row of the export has all columns', cells(csv[1], ',') === csv[0].split(',').length, `${cells(csv[1], ',')} ${csv[0].split(',').length}`);
+  const column = Object.fromEntries(csv[0].replace('\ufeff', '').split(',').map((k, i) => [k, csv[1].slice(1, -1).split('","')[i]]));
+  check('the export names what it holds in words', column.adverb === 'quedo' && column.verb === 'Fabla' && column.corpus === 'Sp_AP_SH3' && /transitive|reflexive/.test(column.verb_type) && column.target.length > 1, JSON.stringify(column));
   const [, excel] = await save('Table for Excel');
   check('the table for Excel uses semicolons', cells(excel[1], ';') === excel[0].split(';').length);
   await page.goto('about:blank');
@@ -225,6 +240,22 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   await settle();
   check('the comparison counts the selection', compared.reduce((s, t) => s + digits(t), 0) === (await total()), compared.join(' '));
 
+  // A condition on the compared category rests, the view says so and the examples have it again.
+  await open('#examples?adverb=haut&target=s');
+  const few = await total();
+  await page.click('.result-head >> text=Compare corpora');
+  await settle();
+  const sum = async () => (await page.locator('.compare td.num').allTextContents()).reduce((s, t) => s + digits(t), 0);
+  check('a selection is compared by a category it leaves open', !(await page.isChecked('input[name=category][value=target]')) && (await sum()) === few, await sum());
+  await page.check('input[name=category][value=target]');
+  await settle();
+  check('a resting condition is named', (await sum()) > few && (await page.textContent('.work')).includes('“Modifies verb and subject” does not apply here'));
+  await page.check('input[name=category][value=semantic]');
+  await settle();
+  check('the resting condition returns with another category', (await sum()) === few, await sum());
+  await open('#compare?category=pp&pp=p');
+  check('no second choice of phrases while phrases are compared', !(await page.locator('input[name=phrase]').count()));
+
   await open('#adverbs?language=French&lemma=zzz');
   check('an unknown adverb is reported', await page.isVisible('.work .notice'));
   await page.evaluate(() => { location.hash = '#examples?adverb=haut'; });
@@ -271,10 +302,8 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   await open('#corpora?open=spacdh');
   check('a corpus shows its description and files', await page.isVisible('text=Bibliography in TEI') && (await page.textContent('h1')) === 'Spanish CDH');
 
-  // Every view at three widths: nothing wider than the screen, no broken rule of accessibility.
-  let axe = null;
-  try { axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch { console.log('       axe-core is missing, accessibility rules not checked'); }
-  if (axe) await page.evaluate(axe);
+  // Every view at five widths: nothing wider than the screen, no broken rule of accessibility.
+  await page.evaluate(fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'));
   for (const hash of ['#examples?adverb=claro', '#adverbs', '#compare', '#corpora?open=ltpaaif', '#model']) {
     for (const width of [1280, 1024, 768, 640, 360]) {
       await page.setViewportSize({ width, height: 800 });
@@ -292,7 +321,7 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
         });
         check(`every dot stands below its period at ${width} px`, shifted === 0, shifted);
       }
-      if (axe && (width === 1280 || width === 360)) {
+      if (width === 1280 || width === 360) {
         const rules = await page.evaluate(() => axe.run(document, { resultTypes: ['violations'] }).then((r) => r.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.nodes[0].target}`)));
         check(`${hash} accessibility at ${width} px`, !rules.length, rules.join(' | '));
       }

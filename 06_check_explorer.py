@@ -96,7 +96,8 @@ def _bibliography(corpus: str) -> dict[str, tuple]:
 
 
 def _source(records: dict[str, tuple], key: str) -> tuple:
-    return records.get(key) or records.get(key.split(" ")[0]) or (key, "", "", "")
+    unknown = key and key + ", not in the list of sources"
+    return records.get(key) or records.get(key.split(" ")[0]) or (unknown, "", "", "")
 
 
 def _year(date: str) -> int | None:

@@ -4,7 +4,7 @@ import { fmt, glossed, h, hideTip, href, phrase, reference } from './ui.js';
 
 const SECTIONS = [
   ['target', 'What the adverb modifies', 'The part of the sentence the adverb relates to. An adverb that modifies verb and subject describes both the action and the one who acts.'],
-  ['semantic', 'Type of meaning', 'The kind of information the adverb adds. The French historical dictionary does not record it and paraphrases each combination of verb and adverb instead.'],
+  ['semantic', 'Type of meaning', 'The kind of information the adverb adds. The French historical dictionary does not record it and paraphrases most combinations of verb and adverb instead.'],
   ['structure', 'Form', 'How the adverb is built from the adjective, either unchanged or with a suffix. Nouns in the same use are recorded only occasionally.'],
   ['inflection', 'Ending', 'Whether the adverb agrees like an adjective. For French the annotation separates endings that are heard from those only written.'],
 ];
@@ -88,12 +88,12 @@ export function show(root, query, go) {
     h('nav', { class: 'side sections', 'aria-label': 'Categories' }, h('ol', { role: 'list' }, SECTIONS.map(([key, title]) => jump(`about-${key}`, title)), jump('about-pp', 'Construction'))),
     h('div', { class: 'work' },
     h('div', { class: 'result-head' }, h('h1', {}, 'How an example is annotated')),
-    h('p', { class: 'lead' }, 'Under each annotated word stand its dictionary form and its categories. Red marks the adverb, blue the verb, purple the preposition and brown the subject. ∅ stands for a subject that is not expressed.'),
+    h('p', { class: 'lead' }, 'Under each annotated word stand its dictionary form and its categories. Red marks the adverb, blue the verb, purple the preposition with article and possessive, and brown the subject. ∅ stands for a subject that is not expressed.'),
     h('div', { class: 'detail lead-example' }, glossed(leadExample()), h('p', { class: 'source' }, [from.name, from.date, from.place].filter(Boolean).join(', '))),
     SECTIONS.map(([key, title, text]) => h('section', {},
       heading(`about-${key}`, title), h('p', { class: 'reading' }, text),
       table(Object.keys(db.category[key].values).filter((v) => counts[key][v]).map((v) => valueRow(key, v, valueLabel(key, v)))))),
     h('section', {}, heading('about-pp', 'Construction'),
-      h('p', { class: 'reading' }, 'Four properties are either present or absent. The full definitions are in the ', h('a', { href: 'https://doi.org/10.5281/zenodo.4447209' }, 'annotation model by Gerhalter (2021)'), '.'),
+      h('p', { class: 'reading' }, 'Four properties are either present or absent. The full definitions are in the ', h('a', { href: 'https://doi.org/10.5281/zenodo.4447209' }, 'annotation model by Gerhalter (2021)'), '. The short explanations on this page and the choice of examples have not yet been checked by a linguist.'),
       table(FLAGS.map(([key, value, label]) => valueRow(key, value, label)))))));
 }

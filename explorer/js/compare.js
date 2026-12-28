@@ -12,9 +12,11 @@ const narrow = matchMedia('(max-width: 59.99rem)');
 
 export function show(root, query, go) {
   hideTip();
-  const category = CATEGORY_KEYS.includes(query.category) ? query.category : 'target';
-  // A filter on the compared category itself would leave one column, so it rests while it is compared.
+  // A selection is first compared by a category that it leaves open.
+  const category = CATEGORY_KEYS.includes(query.category) ? query.category : CATEGORY_KEYS.find((key) => !query[key]?.length) ?? 'target';
+  // A filter on the compared category itself would leave one column, so it rests while it is compared, and the view says so.
   const selection = { ...query, category: '', order: '', example: '', [category]: [] };
+  const resting = conditions({ [category]: query[category] }).map((c) => c.label);
   const active = conditions(selection);
   const focus = document.activeElement?.closest?.('.choices') ? document.activeElement : null;
   const again = focus && [focus.name, focus.value];
@@ -39,6 +41,7 @@ export function show(root, query, go) {
 
   let anyUndeclared = false;
   let anyGap = false;
+  let anyOpen = false;
   const row = (key) => {
     const corpus = db.corpus.indexOf(key);
     const c = counts[corpus];
@@ -53,6 +56,7 @@ export function show(root, query, go) {
         const text = c._none === c.total || !named(v) ? 'not recorded' : declared || v === '_none' ? '0%' : 'none found';
         const open = text === 'not recorded';
         anyGap ||= open;
+        anyOpen ||= text === 'none found';
         if (gap?.textContent === text && text !== '0%') gap.colSpan += 1; else { gap = h('td', { class: open ? 'zero gap' : 'zero' }, text); cells.push(gap); }
         continue;
       }
@@ -77,6 +81,7 @@ export function show(root, query, go) {
   const notes = [
     shown.length > 0 && nothingIn(missing),
     anyGap && '“Not recorded” means that the annotators of this corpus did not use the value. Its other shares can therefore be larger than in a corpus that has all values.',
+    anyOpen && '“None found” stands where the description of the corpus does not say which values were used.',
     anyUndeclared && 'A dotted underline marks a value that is annotated although the description of the corpus does not list it. It may be a mistake in the annotation.',
     unclear > 0 && `${examplesLabel(unclear)} ${unclear === 1 ? 'has' : 'have'} an annotation that cannot be read and ${unclear === 1 ? 'counts' : 'count'} only in the total.`,
   ].filter(Boolean);
@@ -84,12 +89,13 @@ export function show(root, query, go) {
   root.replaceChildren(h('div', { class: 'with-side' },
     h('aside', { class: 'side', 'aria-label': 'Comparison settings' },
       radio('category', 'Compare by', LABELS, category, (value) => go('compare', { ...query, category: value })),
-      radio('phrase', 'Adverbs counted', PHRASES, query.pp?.length === 1 ? query.pp[0] : '', (value) => go('compare', { ...query, category, pp: value ? [value] : [] }))),
+      category !== 'pp' && radio('phrase', 'Adverbs counted', PHRASES, query.pp?.length === 1 ? query.pp[0] : '', (value) => go('compare', { ...query, category, pp: value ? [value] : [] }))),
     h('div', { class: 'work' },
       h('div', { class: 'result-head' }, h('h1', {}, category === 'target' ? 'What the adverb modifies' : LABELS[category]),
-        active.length > 0 && h('div', { class: 'chips', role: 'group', 'aria-label': 'Active filters' }, chips(selection, (rest) => go('compare', { ...rest, category }))),
+        active.length > 0 && h('div', { class: 'chips', role: 'group', 'aria-label': 'Active filters' }, chips(selection, (rest) => go('compare', { ...rest, category, [category]: query[category] }))),
         h('a', { class: 'button', href: href('examples', selection) }, active.length ? 'Read these examples' : 'Compare only some examples')),
-      h('p', { class: 'lead' }, 'Each row gives the shares within one corpus. The corpora were collected in different ways, so part of a difference comes from the collection.'),
+      h('p', { class: 'lead' }, 'Each row gives the shares within one corpus. The corpora were collected in different ways, some with word lists from another corpus, so part of a difference comes from the collection.'),
+      resting.length > 0 && h('p', { class: 'lead' }, `This table compares all values of the category, so your condition “${resting.join('”, “')}” does not apply here.`),
       shown.length ? h('div', { class: 'scroll' }, table) : h('p', { class: 'notice' }, 'No example matches this selection.'),
       notes.length > 0 && h('p', { class: 'note' }, notes.join(' ')))));
   if (again) root.querySelector(`.choices :is(select[name="${again[0]}"], input[name="${again[0]}"][value="${again[1]}"])`)?.focus();
