@@ -6,7 +6,7 @@ This repository archives the TEI and RDF data of the Open Access Database "Adjec
 
 ## Knowledge base
 
-Read [knowledge/INDEX.md](knowledge/INDEX.md), then the section Open at the beginning of [knowledge/journal.md](knowledge/journal.md), then the document the task needs. [knowledge/data.md](knowledge/data.md) describes corpora, TEI, RDF and the known properties, [knowledge/annotation-model.md](knowledge/annotation-model.md) the categories, the `@function` codes and the names of RDF and ontology, [knowledge/project.md](knowledge/project.md) responsibility and publications, [knowledge/specification.md](knowledge/specification.md) requirements and decisions, [knowledge/testing.md](knowledge/testing.md) the checks and their results.
+Read [knowledge/INDEX.md](knowledge/INDEX.md), then the section Open at the beginning of [knowledge/journal.md](knowledge/journal.md), then the document the task needs. [knowledge/data.md](knowledge/data.md) describes corpora, TEI, RDF and the known properties, [knowledge/annotation-model.md](knowledge/annotation-model.md) the categories, the `@function` codes and the names of RDF and ontology, [knowledge/project.md](knowledge/project.md) responsibility and publications, [knowledge/specification.md](knowledge/specification.md) requirements and decisions, [knowledge/testing.md](knowledge/testing.md) the checks and their results, [knowledge/design.md](knowledge/design.md) the search interface under review in `explorer/`.
 
 ## Working rules
 
@@ -44,6 +44,8 @@ uv run 02_analyze.py          # analysis, report in reports/analysis.json
 uv run 03_verify.py           # checksums against the manifest
 uv run 04_export.py           # counts for the profile view in docs/data/profiles.json
 python -m http.server -d docs # local preview of the profile view
+uv run 05_explorer.py         # data of the search interface in explorer/data/, not versioned
+python -m http.server -d explorer # local preview of the search interface
 uv run ruff check . && uv run ruff format --check .
 ```
 

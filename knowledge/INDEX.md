@@ -7,7 +7,7 @@ status: draft
 language: en
 version: 0.1
 created: 2026-09-24
-updated: 2026-09-24
+updated: 2026-12-28
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
@@ -17,7 +17,7 @@ template:
   name: Vorlage Index
   version: 0.4
   url: https://dhcraft.org/Promptotyping/promptotyping-document/index
-related: [project.md, data.md, annotation-model.md, specification.md, testing.md, journal.md]
+related: [project.md, data.md, annotation-model.md, specification.md, testing.md, design.md, journal.md]
 ---
 
 # Index
@@ -33,6 +33,7 @@ Entry point to the knowledge about the archived data of the AAIF database, for r
 | [annotation-model.md](annotation-model.md) | Which linguistic categories the annotation uses, how `@function` codes decode, where RDF and ontology names differ |
 | [specification.md](specification.md) | What the archive has to do and which decisions shape it |
 | [testing.md](testing.md) | What the checks guarantee and how to run them |
+| [design.md](design.md) | How the search interface in `explorer/` is built and why, with the operator's feedback |
 | [journal.md](journal.md) | What is open, and how the archive and its knowledge came about |
 
 ## Storage zones
@@ -44,6 +45,7 @@ Entry point to the knowledge about the archived data of the AAIF database, for r
 | `reports/` | Output of `02_analyze.py`, regenerated and not versioned |
 | `01_fetch.py`, `02_analyze.py`, `03_verify.py` | Retrieval, analysis and checksum verification |
 | `04_export.py`, `docs/` | Counts per corpus and category, and the profile view on GitHub Pages ([specification.md](specification.md#adr-9-derived-counts-and-a-profile-view-on-github-pages)) |
+| `05_explorer.py`, `explorer/` | Search interface over all examples, a variant under review. `explorer/data/` is regenerated and not versioned ([design.md](design.md)) |
 
 ## Reading paths
 

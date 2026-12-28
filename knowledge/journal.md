@@ -9,7 +9,7 @@ method:
 status: active
 language: en
 created: 2026-09-24
-updated: 2026-11-14
+updated: 2026-12-28
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 template:
@@ -25,9 +25,13 @@ This journal is the curated backward-looking provenance index of the archive. Cu
 
 ## Open
 
-Nothing open.
+- Decision of the operator on the interface in `explorer/`, described in [design.md](design.md). Publishing it would put the example texts on GitHub Pages in prepared form, which goes beyond the aggregated counts of [ADR-9](specification.md#adr-9-derived-counts-and-a-profile-view-on-github-pages), and would require `explorer/data/` to be versioned or built by a GitHub Action.
 
 ## Entries
+
+### 2026-12-28 integriert search interface as a variant beside the profile view
+
+Source. The operator's request for a static frontend that supports the research work. Target. `05_explorer.py`, `explorer/` and [design.md](design.md). Result. Five views search and compare all annotated examples in the browser, built from the TEI, so that the three corpora missing from the GAMS search and the target verb and subject can be found. The number of adverbs per corpus equals `docs/data/profiles.json` for all nine corpora. Filter counts, profile counts and the number of examples they lead to agreed in every case tested, by pointer and keyboard. A first reader who saw only screenshots understood the purpose of every view. Their findings on contradictory wording, the missing legend for pale and dark dots and the double use of "meaning" were corrected, and no second reader has checked the corrections.
 
 ### 2026-11-14 integriert handoff dissolved into the journal
 

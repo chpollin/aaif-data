@@ -1,0 +1,351 @@
+"""Prepare every tagged adverb with its context for the explorer in explorer/.
+
+Data flow: reads corpus and bibliography TEI listed in data/manifest.json and the value
+tables of 04_export.py, writes explorer/data/index.json (one entry per adverb, enough to
+filter and count), explorer/data/text-<corpus>.json (the contexts, loaded after the
+index) and explorer/data/corpora.json. Stage 5 of the script pipeline.
+
+Usage:
+    uv run 05_explorer.py
+
+Design decisions. The TEI is the source, so the target verb and subject and the three
+corpora the GAMS search cannot reach are included. A unit is one syntagm with an adverb,
+an annotated word outside a syntagm makes its sentence the unit. A context is cut to a
+window around the unit, because whole texts of Pt_APM_DeG and Ro_ADP_aaif are single
+paragraphs. Literal <lb/> remnants become spaces, everything else stays as annotated.
+First names of the speakers of Pt_APM_DeG are left out of the source line. The run fails
+when the adverbs per corpus differ from docs/data/profiles.json, so no adverb is lost.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import re
+import sys
+from pathlib import Path
+
+from lxml import etree
+
+ROOT = Path(__file__).parent
+OUT = ROOT / "explorer" / "data"
+PROFILES = ROOT / "docs" / "data" / "profiles.json"
+TEI = "{http://www.tei-c.org/ns/1.0}"
+XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
+WINDOW = 420
+LATEST_YEAR = 2026
+# Latin sources are dated by period only. Negative keys keep them before the centuries.
+PERIODS = {"early": -3, "classical": -2, "imperial": -1}
+SKIPPED = {f"{TEI}{name}" for name in ("bibl", "interpGrp", "note", "list")}
+WORD_CLASSES = {
+    "adverb": "a",
+    "verb": "v",
+    "subject": "s",
+    "preposition": "p",
+    "article": "t",
+    "possessive": "o",
+}
+CODE_LENGTH = 7
+
+# The header of this corpus has no citation, this is the one of the GAMS home page.
+CITATIONS = {
+    "fradhaa": "Hummel, M. et al. (2019a). Corpus French Dictionnaire historique de "
+    "l\N{RIGHT SINGLE QUOTATION MARK}adjectif-adverbe. 2nd version. AAIF-Database."
+}
+
+categories = importlib.import_module("04_export").CATEGORIES
+
+
+class Table:
+    """String table, so that repeated lemmas and codes are stored once."""
+
+    def __init__(self) -> None:
+        self.values: list[str] = []
+        self._ids: dict[str, int] = {}
+
+    def id(self, value: str) -> int:
+        if value not in self._ids:
+            self._ids[value] = len(self.values)
+            self.values.append(value)
+        return self._ids[value]
+
+
+def _clean(text: str) -> str:
+    return re.sub(r"\s+", " ", text.replace("<lb/>", " "))
+
+
+def _text(node: etree._Element | None) -> str:
+    return "" if node is None else _clean("".join(node.itertext())).strip()
+
+
+def _parse(path: Path) -> etree._Element:
+    return etree.parse(
+        str(path), etree.XMLParser(recover=True, huge_tree=True)
+    ).getroot()
+
+
+def _year(date: str) -> int | None:
+    if date.lower() in PERIODS:
+        return PERIODS[date.lower()]
+    match = re.search(r"\d{4}", date)
+    year = int(match.group()) if match else None
+    return year if year and 100 < year <= LATEST_YEAR else None
+
+
+def _sources(path: Path, corpus: str) -> dict[str, list]:
+    sources = {}
+    for bibl in _parse(path).iter(f"{TEI}bibl"):
+        key = bibl.get(XML_ID)
+        if not key:
+            continue
+        field = {
+            child.tag.removeprefix(TEI): _text(child)
+            for child in bibl
+            if isinstance(child.tag, str)
+        }
+        author = field.get("author", "")
+        if corpus == "ptapmdeg":
+            details = (
+                field.get("name", "").partition("),")[2]
+                or field.get("name", "").partition(",")[2]
+            )
+            author = "Speaker" + (f", {details.strip()}" if details else "")
+        date = field.get("date", "")
+        sources[key] = [
+            author,
+            field.get("title", ""),
+            date,
+            _year(date),
+            field.get("settlement") or field.get("country", ""),
+            field.get("term", ""),
+            field.get("idno", ""),
+        ]
+    return sources
+
+
+def _tokens(node: etree._Element, unit: etree._Element | None = None) -> list[tuple]:
+    """Flatten a paragraph to (text, word element or None, enclosing syntagm or None)."""
+    if node.tag == f"{TEI}w":
+        return [(_clean("".join(node.itertext())), node, unit)]
+    if node.tag == f"{TEI}phr":
+        unit = node
+    tokens = [(_clean(node.text or ""), None, unit)]
+    for child in node:
+        if isinstance(child.tag, str) and child.tag not in SKIPPED:
+            tokens += _tokens(child, unit)
+            if child.tag == f"{TEI}s":
+                tokens.append((" ", None, unit))
+        tokens.append((_clean(child.tail or ""), None, unit))
+    return tokens
+
+
+def _join(tokens: list[tuple]) -> str:
+    return re.sub(r"\s+", " ", "".join(t[0] for t in tokens))
+
+
+def _segments(tokens: list[tuple]) -> list:
+    """Alternate plain strings and annotated words [class, form, lemma, code, flags]."""
+    segments: list = []
+    for text, word, _unit in tokens:
+        if word is None:
+            if segments and isinstance(segments[-1], str):
+                segments[-1] = re.sub(r"\s+", " ", segments[-1] + text)
+            elif text:
+                # Between two spaces stands a word that is annotated but not written.
+                if (
+                    len(segments) > 1
+                    and not segments[-1][1]
+                    and segments[-2][-1:] == " "
+                ):
+                    text = text.lstrip()
+                # The tool leaves a space between a word and the following comma.
+                segments.append(re.sub(r"^\s+(?=[,.](?!\.))", "", text))
+            continue
+        flags = "h" * (word.get("rend") == "hidden") + "c" * (
+            word.get("subtype") == "coordination"
+        )
+        segments.append(
+            [
+                WORD_CLASSES[word.get("type")],
+                text.strip(),
+                _clean(word.get("lemma") or "").strip(),
+                word.get("function") or "",
+                flags,
+            ]
+        )
+    return [s for s in segments if s != ""]
+
+
+def _window(text: str, *, before: bool) -> str:
+    if len(text) <= WINDOW:
+        return text
+    if before:
+        return "… " + text[-WINDOW:].partition(" ")[2]
+    return text[:WINDOW].rpartition(" ")[0] + " …"
+
+
+def _units(paragraph: etree._Element) -> list[tuple]:
+    """Return (left context, segments, right context, meaning) per unit with an adverb."""
+    tokens = _tokens(paragraph)
+    # Words annotated outside a syntagm belong to the sentence around them.
+    for _text_part, word, unit in list(tokens):
+        if word is not None and unit is None:
+            sentence = next(word.iterancestors(f"{TEI}s"), paragraph)
+            inside = {id(w) for w in sentence.iter(f"{TEI}w")}
+            members = [
+                i
+                for i, t in enumerate(tokens)
+                if t[1] is not None and id(t[1]) in inside
+            ]
+            for i in range(members[0], members[-1] + 1):
+                tokens[i] = (tokens[i][0], tokens[i][1], sentence)
+    units = []
+    order = list(dict.fromkeys(id(t[2]) for t in tokens if t[2] is not None))
+    for key in order:
+        members = [
+            i for i, t in enumerate(tokens) if t[2] is not None and id(t[2]) == key
+        ]
+        first, last = members[0], members[-1] + 1
+        segments = _segments(tokens[first:last])
+        if not any(s[0] == "a" for s in segments if isinstance(s, list)):
+            continue
+        before, after = _join(tokens[:first]).lstrip(), _join(tokens[last:])
+        # The tool pads every word, which leaves doubled spaces and one before a full stop.
+        if isinstance(segments[0], str) and before[-1:] in ("", " "):
+            segments[0] = segments[0].lstrip()
+        if re.match(r"\s*[.,)](?!\.)", after):
+            after = after.lstrip()
+            if isinstance(segments[-1], str):
+                segments[-1] = segments[-1].rstrip()
+        elif isinstance(segments[-1], str) and segments[-1].endswith(" "):
+            after = after.lstrip()
+        interp = tokens[first][2].find(f"{TEI}interpGrp/{TEI}interp")
+        units.append(
+            (
+                _window(before, before=True),
+                segments,
+                _window(after.rstrip(), before=False),
+                _text(interp),
+            )
+        )
+    return units
+
+
+def _code(segment: list) -> str:
+    """Seven positions of the manual plus coordination, `_` where nothing is annotated."""
+    return segment[3].ljust(CODE_LENGTH, "_")[:CODE_LENGTH] + (
+        "c" if "c" in segment[4] else "n"
+    )
+
+
+def _corpus_meta(root: etree._Element, profile: dict) -> dict:
+    header = root.find(f"{TEI}teiHeader")
+    refs = [r for r in header.iter(f"{TEI}ref") if r.get("type") == "citation"]
+    return {
+        "key": profile["key"],
+        "abbreviation": profile["abbreviation"],
+        "title": profile["title"],
+        "language": profile["language"],
+        "note": _text(header.find(f".//{TEI}notesStmt/{TEI}note")),
+        "citation": _text(refs[0]) if refs else CITATIONS.get(profile["key"], ""),
+        "declared": profile["declared"],
+    }
+
+
+def main() -> int:
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8")
+    if not PROFILES.exists():
+        print("FEHLER docs/data/profiles.json missing, run 04_export.py first")
+        return 1
+    profiles = json.loads(PROFILES.read_text(encoding="utf-8"))
+    OUT.mkdir(parents=True, exist_ok=True)
+    lemmas, forms, codes, verbs, preps, meanings = (Table() for _ in range(6))
+    index: dict = {"corpus": [], "sources": [], "units": [], "adverbs": []}
+    corpora, errors = [], []
+    for number, profile in enumerate(profiles["corpora"]):
+        name = profile["key"]
+        base = ROOT / "data" / "tei" / f"o-aaif.{name}"
+        root = _parse(Path(f"{base}.TEI_SOURCE.xml"))
+        sources = _sources(Path(f"{base}.bibl.TEI_SOURCE.xml"), name)
+        source_ids: dict[str, int] = {}
+        texts, source, adverbs = [], "", 0
+        for node in root.find(f"{TEI}text").iter(f"{TEI}ab", f"{TEI}p"):
+            if node.tag == f"{TEI}ab":
+                if node.get("type") != "bibliography":
+                    continue
+                if node.find(f".//{TEI}w") is None:
+                    source = _text(node)
+                    continue
+            cited = _text(node.find(f"{TEI}bibl/{TEI}citedRange"))
+            for left, segments, right, meaning in _units(node):
+                if source not in source_ids:
+                    source_ids[source] = len(index["sources"])
+                    index["sources"].append(
+                        sources.get(source, ["", source, "", None, "", "", ""])
+                    )
+                words = [s for s in segments if isinstance(s, list)]
+                unit = len(index["units"])
+                index["units"].append(
+                    [
+                        number,
+                        source_ids[source],
+                        [verbs.id(w[2]) for w in words if w[0] == "v" and w[2]],
+                        preps.id(" ".join(w[2] for w in words if w[0] == "p" and w[2])),
+                        meanings.id(meaning),
+                    ]
+                )
+                texts.append([left, segments, right, cited])
+                for position, segment in enumerate(segments):
+                    if isinstance(segment, list) and segment[0] == "a":
+                        adverbs += 1
+                        index["adverbs"].append(
+                            [
+                                unit,
+                                position,
+                                lemmas.id(segment[2]),
+                                forms.id(segment[1].lower().strip(" .,:;!?*")),
+                                codes.id(_code(segment)),
+                            ]
+                        )
+        expected = sum(profile["counts"]["structure"]["all"].values())
+        if adverbs != expected:
+            errors.append(f"{name}: {adverbs} adverbs, profiles.json has {expected}")
+        (OUT / f"text-{name}.json").write_text(
+            json.dumps(texts, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+            newline="\n",
+        )
+        corpora.append(_corpus_meta(root, profile))
+        print(f"OK {profile['abbreviation']}, {len(texts)} contexts, {adverbs} adverbs")
+    index["corpus"] = [c["key"] for c in corpora]
+    for key, table in {
+        "lemmas": lemmas,
+        "forms": forms,
+        "codes": codes,
+        "verbs": verbs,
+        "preps": preps,
+        "meanings": meanings,
+    }.items():
+        index[key] = table.values
+    model = [
+        {"key": key, "label": label, "position": position, "values": table}
+        for key, label, position, table in categories
+    ]
+    for file, payload in {
+        "index.json": index,
+        "corpora.json": {"corpora": corpora, "categories": model},
+    }.items():
+        (OUT / file).write_text(
+            json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+            newline="\n",
+        )
+    for error in errors:
+        print(f"FEHLER {error}")
+    print(f"OK explorer/data, {len(corpora)} corpora, {len(errors)} errors")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

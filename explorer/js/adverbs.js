@@ -1,0 +1,141 @@
+// Profile of one adverb: with which verbs it occurs, since when, and in which meaning.
+import { CORPUS_ORDER, EPOCHS, LANGUAGES, db, fold, onTexts, source, valueLabel, UNDATED } from './data.js';
+import { dot, examplesLabel, fmt, h, hideTip, href, phrase, segmented, tip } from './ui.js';
+
+const ROWS = 14;
+const DIMENSIONS = { verb: 'Verb', target: 'What it modifies', semantic: 'Type of meaning', form: 'Written form' };
+let entries;
+
+/** One entry per language and lemma, because equal spellings in two languages are different words. */
+function allEntries() {
+  if (entries) return entries;
+  const map = new Map();
+  for (let i = 0; i < db.n; i++) {
+    const lemma = db.lemmas[db.lemmaOf[i]];
+    if (!lemma) continue;
+    const language = LANGUAGES[db.corpus[db.corpusOf[i]]];
+    const key = `${language}|${lemma}`;
+    if (!map.has(key)) map.set(key, { language, lemma, folded: fold(lemma), hits: [] });
+    map.get(key).hits.push(i);
+  }
+  entries = [...map.values()].sort((a, b) => b.hits.length - a.hits.length);
+  return entries;
+}
+
+const languages = ['French', 'Spanish', 'Italian', 'Portuguese', 'Romanian', 'Latin'];
+const corporaOf = (language) => CORPUS_ORDER.filter((k) => LANGUAGES[k] === language);
+
+export function show(root, query, go) {
+  hideTip();
+  const list = allEntries();
+  const language = languages.includes(query.language) ? query.language : 'French';
+  const inLanguage = list.filter((e) => e.language === language);
+  const entry = inLanguage.find((e) => e.lemma === query.lemma) ?? inLanguage[0];
+
+  let side = root.querySelector('.lemma-side');
+  if (!side || side.dataset.language !== language) {
+    const items = inLanguage.map((e) => h('li', {}, h('a', { href: href('adverbs', { language, lemma: e.lemma }) },
+      h('span', { class: 'name', style: { '--share': `${(100 * e.hits.length) / inLanguage[0].hits.length}%` } }, e.lemma), h('span', { class: 'count' }, fmt(e.hits.length)))));
+    const nothing = h('p', { class: 'notice', hidden: true }, `No ${language} adverb begins this way.`);
+    const search = h('input', { type: 'search', id: 'lemma-search', placeholder: 'Find an adverb', 'aria-label': 'Find an adverb', autocomplete: 'off', spellcheck: 'false', oninput: () => {
+      const needle = fold(search.value.trim());
+      let visible = 0;
+      inLanguage.forEach((e, i) => { items[i].hidden = !e.folded.includes(needle); visible += !items[i].hidden; });
+      nothing.hidden = visible > 0;
+    } });
+    side = h('aside', { class: 'side lemma-side', 'data-language': language, 'aria-label': 'Adverbs' },
+      h('label', { class: 'order' }, 'Language', h('select', { onchange: (e) => go('adverbs', { language: e.target.value }) },
+        languages.map((l) => h('option', { value: l, selected: l === language }, l)))),
+      search, h('ol', { role: 'list', class: 'lemmas' }, items), nothing);
+    root.replaceChildren(h('div', { class: 'with-side' }, side, h('div', { class: 'work' })));
+  }
+  const links = [...side.querySelectorAll('.lemmas a')];
+  links.forEach((a, i) => (inLanguage[i] === entry ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+  const current = links[inLanguage.indexOf(entry)];
+  const box = side.querySelector('.lemmas');
+  if (current.offsetTop < box.scrollTop || current.offsetTop > box.scrollTop + box.clientHeight - 40) box.scrollTop = current.offsetTop - 120;
+  root.querySelector('.work').replaceChildren(...profile(entry, query, go));
+}
+
+function profile(entry, query, go) {
+  const { hits, lemma, language } = entry;
+  const withVerb = hits.filter((i) => db.units[db.unitOf[i]][2].length).length;
+  const dimension = query.by in DIMENSIONS ? query.by : withVerb >= hits.length / 2 ? 'verb' : 'target';
+  const base = { corpus: corporaOf(language), adverb: lemma };
+
+  const groups = new Map();
+  for (const i of hits) {
+    const unit = db.units[db.unitOf[i]];
+    // An example with two verbs counts for both, as it does in the search.
+    const values = dimension === 'verb' ? (unit[2].length ? new Set(unit[2].map((v) => db.verbs[v])) : [''])
+      : [dimension === 'form' ? db.forms[db.formOf[i]] : db.valueOf[dimension][db.codeOf[i]]];
+    for (const value of values) {
+      if (!groups.has(value)) groups.set(value, { value, hits: [], cells: new Int32Array(EPOCHS.length), meanings: new Map() });
+      const g = groups.get(value);
+      g.hits.push(i);
+      g.cells[db.epochOf[i]]++;
+      const meaning = db.meanings[unit[4]];
+      if (meaning) g.meanings.set(meaning, (g.meanings.get(meaning) || 0) + 1);
+    }
+  }
+  const rows = [...groups.values()].sort((a, b) => b.hits.length - a.hits.length);
+  const used = EPOCHS.map((_, c) => rows.some((r) => r.cells[c]));
+  const from = used.indexOf(true);
+  const to = used.lastIndexOf(true, UNDATED - 1);
+  const columns = EPOCHS.map((_, c) => c).filter((c) => (c >= from && c <= to) || (c === UNDATED && used[c]));
+  const max = Math.max(...rows.flatMap((r) => [...r.cells]));
+  const label = (value) => (dimension === 'verb' ? value || 'without a verb' : dimension === 'form' ? value : valueLabel(dimension, value));
+  const target = (value, epoch) => {
+    const q = { ...base, epoch: epoch ? [epoch] : [] };
+    if (dimension === 'verb') q.verb = value; else if (dimension === 'form') q.form = value; else q[dimension] = [value];
+    return href('examples', q);
+  };
+  const linkable = (value) => !(dimension === 'verb' && !value) && value !== '_odd';
+
+  const grid = h('div', { class: 'timeline', style: { '--cols': columns.length } });
+  const body = (limit) => {
+    grid.replaceChildren(h('span', { class: 'corner' }, 'Examples per century'), ...columns.map((c) => h('span', { class: 'col' }, EPOCHS[c].label)), h('span', { class: 'col num' }, 'Total'),
+      h('span', { class: 'col gloss-col' }, dimension === 'verb' && rows.some((r) => r.meanings.size) ? 'Meaning in the dictionary' : 'For example'));
+    for (const r of rows.slice(0, limit)) {
+      const name = label(r.value);
+      const meaning = dimension === 'verb' ? [...r.meanings].sort((a, b) => b[1] - a[1])[0]?.[0] : null;
+      grid.append(linkable(r.value) ? h('a', { class: 'row-label', href: target(r.value) }, name) : h('span', { class: 'row-label' }, name));
+      for (const c of columns) {
+        const n = r.cells[c];
+        if (!n) { grid.append(h('span', { class: 'cell' })); continue; }
+        const text = `${name}, ${EPOCHS[c].name}: ${examplesLabel(n)}`;
+        grid.append(linkable(r.value) ? tip(h('a', { class: 'cell', href: target(r.value, EPOCHS[c].key), 'aria-label': text }, dot(n, max, 28)))
+          : h('span', { class: 'cell' }, dot(n, max, 28)));
+      }
+      grid.append(h('span', { class: 'num' }, fmt(r.hits.length)),
+        meaning ? h('span', { class: 'gloss-cell', lang: 'fr' }, meaning) : h('span', { class: 'gloss-cell' }, phrase(pickExample(r.hits))));
+    }
+    if (rows.length > limit) grid.append(h('button', { type: 'button', class: 'button more', onclick: () => body(Infinity) }, `Show all ${fmt(rows.length)} rows`));
+  };
+  body(ROWS);
+  if (!db.textsReady) {
+    const stop = onTexts(() => { if (!grid.isConnected) stop(); else if (db.textsReady) { stop(); body(ROWS); } });
+  }
+
+  const dated = hits.map((i) => source(db.unitOf[i]).year).filter((y) => y > 0);
+  const span = dated.length ? `, ${Math.min(...dated)} to ${Math.max(...dated)}` : '';
+  return [
+    h('div', { class: 'title-row' },
+      h('h1', { class: 'lemma' }, lemma, h('span', {}, ` ${language} adverb${span}`)),
+      h('a', { class: 'button primary', href: href('examples', base) }, `Read ${examplesLabel(hits.length)}`)),
+    h('div', { class: 'choice' }, h('span', {}, 'Group by'), segmented('Group by', DIMENSIONS, dimension, (by) => go('adverbs', { ...query, language, lemma, by }))),
+    grid,
+  ];
+}
+
+/** A short syntagm reads best in one line. */
+function pickExample(hits) {
+  const length = (i) => { const t = db.texts[db.unitOf[i]]; return t ? t[1].reduce((n, s) => n + (typeof s === 'string' ? s : s[1]).length, 0) : 999; };
+  let best = hits[0];
+  let score = Infinity;
+  for (const i of hits.slice(0, 200)) {
+    const s = Math.abs(length(i) - 32);
+    if (s < score) { score = s; best = i; }
+  }
+  return best;
+}
