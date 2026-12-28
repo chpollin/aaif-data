@@ -37,7 +37,7 @@ The archive has to keep a verifiable, complete and unchanged copy of the AAIF da
 
 These requirements were written down after the variant in `explorer/` was built and are a proposal until the operator accepts them (agent, 2026-12-28).
 
-6. Every tagged adverb of the TEI can be found by verb, preposition, adverb, words in the text, corpus, period and annotation category. Met when `06_check_explorer.py` finds no difference between interface data and TEI.
+6. Every tagged adverb of the TEI can be found by verb, preposition, adverb, words in the text, author or title, corpus, period, region and annotation category. Met when `06_check_explorer.py` finds no difference between interface data and TEI.
 7. A number that is offered as a choice equals the number of examples the choice leads to. Met when the comparisons in `tests/explorer_ui.cjs` agree.
 8. Every example shows its source and corpus, has an address of its own and can be exported.
 9. The interface says where numbers reflect the collection and where a corpus did not record a value.
@@ -83,7 +83,7 @@ Counts the categories of every tagged adverb per corpus from the TEI, separately
 
 ### Search interface, `05_explorer.py`, `06_check_explorer.py` and `explorer/`
 
-`05_explorer.py` writes every tagged adverb with context, source and annotation from the TEI to `explorer/data/`, and `06_check_explorer.py` compares the result with a second reading of the TEI. `explorer/` is a static page for searching, reading and comparing the examples ([design.md](design.md)). It is not published ([ADR-10](#adr-10-search-interface-from-the-tei-as-an-unpublished-variant)).
+`05_explorer.py` writes every tagged adverb with context, source and annotation from the TEI to packed files in `explorer/data/`, one index, one file of texts per corpus and one with the first examples, and `06_check_explorer.py` compares the result with a second reading of the TEI. `explorer/` is a static page for searching, reading and comparing the examples ([design.md](design.md)). A copy of it is built into the pages of GAMS in `ZIMLAB/aaif`. Neither is published ([ADR-10](#adr-10-search-interface-from-the-tei-as-an-unpublished-variant)).
 
 ### Data folder
 
