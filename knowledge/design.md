@@ -57,7 +57,7 @@ Counts of a value, a verb or a corpus with a period lead to the examples they co
 - A range of years counts at its first year, and the year 1000 at the 10th century. Sources without a year form their own column.
 - An example with two verbs counts for both, in the search and in the profile of an adverb.
 - A verb with several dictionary meanings shows the most frequent one and says how many meanings there are and how many examples this one covers.
-- "Not recorded" marks a category or a value that a corpus does not annotate according to its header, a zero a declared value without example. "None found" stands where the header declares no values, so that an absent value cannot be read as a finding. "Unclear code" is a character without meaning in the manual.
+- "Not recorded" on grey marks a category or a value that a corpus does not annotate according to its header, 0% a declared value without example. "None found" stands where the header declares no values, so that an absent value cannot be read as a finding. "Unclear code" is a character without meaning in the manual.
 - The interviews of the Brazilian corpus are cited by the details the bibliography gives on the speaker, such as sex and age. First names from the bibliography are left out of the source line, although single dialogues contain them.
 - A reference of Fr_A_Web with a remnant behind its identifier is resolved by the identifier. An example whose reference is unknown says "Source not identified".
 - The verb code `x` of Fr_A_DHAA is undocumented, so these verbs are glossed only as verb.

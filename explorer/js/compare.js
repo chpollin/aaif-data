@@ -38,6 +38,7 @@ export function show(root, query, go) {
     Object.entries(options).map(([value, text]) => h('label', {}, h('input', { type: 'radio', name, value, checked: value === current, onchange: () => change(value) }), h('span', {}, text)))));
 
   let anyUndeclared = false;
+  let anyGap = false;
   const row = (key) => {
     const corpus = db.corpus.indexOf(key);
     const c = counts[corpus];
@@ -49,8 +50,10 @@ export function show(root, query, go) {
     for (const v of values) {
       const n = c[v] ?? 0;
       if (!n || c._none === c.total) {
-        const text = c._none === c.total || !named(v) ? 'not recorded' : declared || v === '_none' ? '0' : 'none found';
-        if (gap?.textContent === text && text !== '0') gap.colSpan += 1; else { gap = h('td', { class: 'zero' }, text); cells.push(gap); }
+        const text = c._none === c.total || !named(v) ? 'not recorded' : declared || v === '_none' ? '0%' : 'none found';
+        const open = text === 'not recorded';
+        anyGap ||= open;
+        if (gap?.textContent === text && text !== '0%') gap.colSpan += 1; else { gap = h('td', { class: open ? 'zero gap' : 'zero' }, text); cells.push(gap); }
         continue;
       }
       gap = null;
@@ -73,8 +76,9 @@ export function show(root, query, go) {
 
   const notes = [
     shown.length > 0 && nothingIn(missing),
-    anyUndeclared && 'A dotted underline marks a value that the description of the corpus does not list, it may be a slip.',
-    unclear > 0 && `${examplesLabel(unclear)} with an unclear code ${unclear === 1 ? 'counts' : 'count'} in the total but in no column.`,
+    anyGap && '“Not recorded” means that the annotators of this corpus did not use the value. Its other shares can therefore be larger than in a corpus that has all values.',
+    anyUndeclared && 'A dotted underline marks a value that is annotated although the description of the corpus does not list it. It may be a mistake in the annotation.',
+    unclear > 0 && `${examplesLabel(unclear)} ${unclear === 1 ? 'has' : 'have'} an annotation that cannot be read and ${unclear === 1 ? 'counts' : 'count'} only in the total.`,
   ].filter(Boolean);
 
   root.replaceChildren(h('div', { class: 'with-side' },
