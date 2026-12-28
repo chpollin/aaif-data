@@ -3,13 +3,14 @@
 Reads the TEI a second time with its own traversal and compares it with `explorer/data/`,
 so that an error in `05_explorer.py` cannot confirm itself. For every tagged adverb, in the
 order of the TEI, it compares written form, lemma, code, the verbs and prepositions of its
-construction, the noted meaning, the record of the source with its year and the page. The
-shown context has to be part of the paragraph the adverb stands in and may be shortened
+construction, the noted meaning, the record of the source with its year and region and the
+page. The shown context has to be part of the paragraph the adverb stands in and may be shortened
 only where it says so. `tests/explorer_data_damage.py` shows that the check can fail.
 
 Usage: uv run 06_check_explorer.py
 """
 
+import gzip
 import json
 import re
 import sys
@@ -43,6 +44,7 @@ FIELDS = (
     "meaning",
     "source",
     "year",
+    "region",
     "page",
 )
 
@@ -73,27 +75,28 @@ def _root(name: str) -> etree._Element:
 
 
 def _bibliography(corpus: str) -> dict[str, tuple]:
-    """Title, date and address per identifier. The author is left out, see `_source`."""
+    """Title, date, address and region per identifier. The author is left out, see `_source`."""
     records = {}
     for bibl in _root(f"{corpus}.bibl").iter(f"{TEI}bibl"):
         # Of a repeated field the last one counts, as in the interface.
         values = [
             ([""] + [_line("".join(e.itertext())) for e in bibl.findall(TEI + tag)])[-1]
-            for tag in ("title", "date", "idno")
+            for tag in ("title", "date", "idno", "settlement", "country")
         ]
         if bibl.get(XML_ID):
-            title, date, address = values
+            title, date, address, city, country = values
             start = re.search("https?://", address)
             records[bibl.get(XML_ID)] = (
                 title,
                 date,
                 address[start.start() :] if start else address,
+                city or country,
             )
     return records
 
 
 def _source(records: dict[str, tuple], key: str) -> tuple:
-    return records.get(key) or records.get(key.split(" ")[0]) or (key, "", "")
+    return records.get(key) or records.get(key.split(" ")[0]) or (key, "", "", "")
 
 
 def _year(date: str) -> int | None:
@@ -154,8 +157,9 @@ def expected(corpus: str) -> list[tuple[dict, str]]:
                 "meaning": ""
                 if meaning is None
                 else _line("".join(meaning.itertext())),
-                "source": source,
+                "source": source[:3],
                 "year": _year(source[1]),
+                "region": source[3],
                 "page": "" if page is None else _line("".join(page.itertext())),
             }
             found.append((facts, paragraph))
@@ -204,7 +208,7 @@ def compare(
         ):
             unit, position, lemma, form, code = adverb
             _corpus, source, verbs, preposition, meaning = units[unit]
-            _author, title, date, year, _place, _type, address = index["sources"][
+            _author, title, date, year, region, _type, address = index["sources"][
                 source
             ]
             text = texts[corpus][unit - first]
@@ -217,6 +221,7 @@ def compare(
                 "meaning": index["meanings"][meaning],
                 "source": (title, date, address),
                 "year": year,
+                "region": region,
                 "page": text[3],
             }
             for field in FIELDS:
@@ -232,12 +237,13 @@ def compare(
     return errors
 
 
+def _read(name: str) -> object:
+    return json.loads(gzip.decompress((DATA / f"{name}.json.gz").read_bytes()))
+
+
 def load() -> tuple[dict, dict[str, list], dict[str, list[tuple[dict, str]]]]:
-    index = json.loads((DATA / "index.json").read_text(encoding="utf-8"))
-    texts = {
-        c: json.loads((DATA / f"text-{c}.json").read_text(encoding="utf-8"))
-        for c in index["corpus"]
-    }
+    index = _read("index")
+    texts = {c: _read(f"text-{c}") for c in index["corpus"]}
     return index, texts, {c: expected(c) for c in index["corpus"]}
 
 

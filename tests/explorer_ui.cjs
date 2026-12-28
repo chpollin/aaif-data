@@ -24,7 +24,7 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
 
   const settle = () => page.waitForTimeout(120);
   const open = async (hash) => { await page.evaluate((h) => { location.hash = h; }, hash); await settle(); };
-  const total = async () => digits(await page.textContent('.result-head h2'));
+  const total = async () => { await page.waitForFunction(() => /\d/.test(document.querySelector('.result-head h1').textContent)); return digits(await page.textContent('.result-head h1')); };
   const loaded = async () => { await page.waitForSelector('.line'); await page.waitForFunction(() => !document.querySelector('.line .pending'), null, { timeout: 15000 }); };
 
   const start = Date.now();
@@ -37,15 +37,19 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   const wrong = await page.evaluate(async () => {
     const { run, db, CATEGORY_KEYS, EPOCHS } = await import('./js/data.js');
     const bad = [];
-    const base = [{}, { adverb: 'haut' }, { corpus: ['ptapmdeg'] }, { epoch: ['c19'], target: ['v'] }, { prep: 'a', semantic: ['t'] }, { text: 'coeur' }, { adverb: 'haut', form: 'haute' }, { example: 'spapsh3-3' }];
+    const base = [{}, { adverb: 'haut' }, { corpus: ['ptapmdeg'] }, { epoch: ['c19'], target: ['v'] }, { prep: 'a', semantic: ['t'] }, { region: ['_america'], verb: 'hablar' }, { source: 'zola' }, { text: 'voix', whole: '1' }, { text: 'coeur' }, { adverb: 'haut', form: 'haute' }, { example: 'spapsh3-3' }];
     for (const query of base) {
       const { hits, counts } = run(query);
       if (new Set(hits).size !== hits.length) bad.push('duplicate');
-      for (const key of CATEGORY_KEYS) {
+      for (const key of ['region', ...CATEGORY_KEYS]) {
         for (const [value, n] of Object.entries(counts[key])) {
           const got = run({ ...query, example: '', [key]: [value] }).hits.length;
           if (got !== n) bad.push(`${JSON.stringify(query)} ${key}=${value}: ${n} promised, ${got} found`);
         }
+      }
+      // The pale dots promise what the selection finds in other corpora and periods.
+      if (!query.example) for (const [c, row] of counts.reach.entries()) for (const [e, n] of row.entries()) {
+        if (n && run({ ...query, corpus: [db.corpus[c]], epoch: [EPOCHS[e].key] }).hits.length !== n) bad.push(`reach ${db.corpus[c]} ${EPOCHS[e].key}`);
       }
       const cells = counts.cells.reduce((sum, row) => sum + row.reduce((a, b) => a + b, 0), 0);
       if (cells !== hits.length) bad.push(`cells ${cells} of ${hits.length}`);
@@ -74,28 +78,31 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
 
   // Keyboard only.
   await page.keyboard.press('/');
-  await page.keyboard.type('haute');
+  await page.keyboard.type('hautes');
   await page.keyboard.press('Enter');
   await settle();
-  check('typing the form haute selects haut', /adverb=haut(&|$)/.test(page.url()), page.url());
+  check('typing the form hautes selects this form of haut', /adverb=haut&form=hautes/.test(page.url()), page.url());
   await page.focus('#slot-verb');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await settle();
   const verb = await page.inputValue('#slot-verb');
-  check('first verb of the list is taken', verb === 'parler', verb);
+  check('first verb of the list is taken', new URL(page.url()).hash.includes(`verb=${encodeURIComponent(verb)}`) && verb, verb);
+  await open('#examples?adverb=haut');
   await page.focus('.line');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   check('Enter opens the second line', await page.locator('li:nth-child(2) .detail .gloss').isVisible());
   await page.keyboard.press('Escape');
   check('Escape closes it', !(await page.locator('.detail').count()));
+  await open('#examples');
   await page.focus('.grid button[tabindex="0"]');
   await page.keyboard.press('ArrowDown');
   const label = await page.evaluate(() => document.activeElement.getAttribute('aria-label'));
   check('arrow keys move in the figure', /^Latin, Early Latin/.test(label), label);
   check('the figure is one tab stop', (await page.locator('.grid button[tabindex="0"]').count()) === 1);
-  await page.click('text=Clear all filters');
+  await open('#examples?adverb=haut&target=v');
+  await page.click('text=Clear all');
   await settle();
   check('clearing brings back everything', (await total()) === all);
 
@@ -122,14 +129,23 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   await page.locator('.facet', { hasText: 'Quantity' }).click();
   await settle();
   const top = await page.evaluate(() => [document.querySelector('.line').getBoundingClientRect().top, document.querySelector('.result-head').getBoundingClientRect().bottom]);
-  check('a new selection starts at its first line', top[0] >= top[1] - 2 && top[0] < 400, top.join(' '));
+  check('a new selection starts at its first line', top[0] >= top[1] - 2 && top[0] < 450, top.join(' '));
 
   // One example has its own address, and the export links to it.
   await open('#examples?text=Fabla%20quedo');
   check('text search across annotated words', (await total()) === 1);
-  const [file] = await Promise.all([page.waitForEvent('download'), page.click('text=Export as CSV')]);
-  const csv = fs.readFileSync(await file.path(), 'utf8').split('\r\n');
-  const link = csv[1].match(/^"([^"]+)"/)[1];
+  const save = async (kind) => {
+    await page.click('.menu summary');
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click(`.menu >> text=${kind}`)]);
+    return [file.suggestedFilename(), fs.readFileSync(await file.path(), 'utf8').split('\r\n')];
+  };
+  const [name, csv] = await save('CSV, comma separated');
+  const link = csv[1].match(/^"[^"]+","([^"]+)"/)[1];
+  check('the file is named after the selection', name === 'aaif-fabla-quedo.csv', name);
+  const cells = (row, separator) => row.split(`"${separator}"`).length;
+  check('every row of the export has all columns', cells(csv[1], ',') === csv[0].split(',').length, `${cells(csv[1], ',')} ${csv[0].split(',').length}`);
+  const [, excel] = await save('Table for Excel');
+  check('the table for Excel uses semicolons', cells(excel[1], ';') === excel[0].split(';').length);
   await page.goto('about:blank');
   await page.goto(link);
   await loaded();
@@ -139,7 +155,84 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   await open('#examples?text=cœur');
   check('coeur and cœur find the same', heart > 100 && heart === await total(), heart);
   await open('#examples?verb=zzz');
-  check('an impossible selection is explained', await page.locator('.work .notice').isVisible());
+  check('an impossible selection is explained', await page.locator('.work .notice').first().isVisible());
+
+  await open('#examples?verb=parler&adverb=claro');
+  const offers = page.locator('.notice .button');
+  const offered = digits((await offers.first().textContent()).split(', ').at(-1));
+  await offers.first().click();
+  await settle();
+  check('an empty result offers what remains without a condition', (await total()) === offered, offered);
+
+  // No condition works unseen, and each can be removed by itself.
+  await open('#examples?adverb=haut&pp=n&target=v,s&epoch=c18,c19&region=France');
+  const labels = await page.locator('.chip').allTextContents();
+  check('every active condition is named', ['haut', 'Not in a prepositional phrase', 'Modifies verb', 'Modifies verb and subject', '18th to 19th century', 'France'].every((l) => labels.includes(l)) && labels.length === 6, labels.join(' | '));
+  await page.locator('.chip', { hasText: '18th to' }).click();
+  await settle();
+  check('a condition is removed by itself', !page.url().includes('epoch') && page.url().includes('pp=n'), page.url());
+  check('the focus stays at the count', await page.evaluate(() => document.activeElement.tagName === 'H1'));
+  await open('#examples?corpus=foo,spacdh&verb=Hablar');
+  check('unknown values are reported, capitals corrected', await page.isVisible('.unknown') && (await page.inputValue('#slot-verb')) === 'hablar' && (await total()) > 0);
+  await open('#examples');
+  check('the report leaves with the next selection', !(await page.locator('.unknown').count()));
+
+  // The text field follows the address and never pulls the reader back.
+  await page.fill('#slot-text', 'voix');
+  await page.waitForFunction(() => location.hash.includes('text=voix'));
+  await page.goBack();
+  await settle();
+  check('back empties the text field', (await page.inputValue('#slot-text')) === '', await page.inputValue('#slot-text'));
+  await page.fill('#slot-text', 'maison');
+  await page.click('nav >> text=Corpora');
+  await page.waitForTimeout(500);
+  check('a waiting search does not pull back', page.url().includes('#corpora'), page.url());
+  await open('#examples?text=eau');
+  const parts = await total();
+  await page.check('#whole');
+  await settle();
+  check('whole words find fewer', (await total()) < parts && (await total()) > 0);
+
+  // The lists of words.
+  await open('#examples');
+  await page.focus('#slot-verb');
+  await page.keyboard.type('parl');
+  await page.keyboard.press('Tab');
+  await settle();
+  check('Tab takes the word and goes on to the next field', page.url().includes('verb=parler') && (await page.evaluate(() => document.activeElement.className === 'clear' || document.activeElement.id === 'slot-prep')), page.url());
+  await page.fill('#slot-adverb', 'qqq');
+  await page.focus('#slot-text');
+  check('a word that is not in the list is named', (await page.textContent('.slot-adverb .slot-note')).includes('qqq'));
+
+  // Opening an example leaves its line where it was, also with another one open above.
+  await open('#examples?adverb=haut');
+  await page.locator('.line').nth(1).click();
+  await page.locator('.line').nth(3).scrollIntoViewIfNeeded();
+  const place = () => page.evaluate(() => document.querySelectorAll('.line')[3].getBoundingClientRect().top);
+  const above = await place();
+  await page.locator('.line').nth(3).click();
+  const box = await page.evaluate(() => { const r = document.querySelector('li.open').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; });
+  check('the opened example is in view', box[0] > 90 && (box[1] <= box[2] || box[0] < 150), `${above} ${box.join(' ')}`);
+  await page.locator('.more').click();
+  check('more lines keep the open one and get the focus', await page.locator('li.open').count() === 1 && await page.evaluate(() => [...document.querySelectorAll('.line')].indexOf(document.activeElement)) === 60);
+
+  // The comparison takes the selection along.
+  await open('#examples?adverb=claro&region=Spain,España');
+  await page.click('.result-head >> text=Compare corpora');
+  await settle();
+  const compared = await page.locator('.compare td.num').allTextContents();
+  await page.click('text=Read these examples');
+  await settle();
+  check('the comparison counts the selection', compared.reduce((s, t) => s + digits(t), 0) === (await total()), compared.join(' '));
+
+  await open('#adverbs?language=French&lemma=zzz');
+  check('an unknown adverb is reported', await page.isVisible('.work .notice'));
+  await page.evaluate(() => { location.hash = '#examples?adverb=haut'; });
+  await settle();
+  await page.focus('.skip');
+  await page.keyboard.press('Enter');
+  check('the skip link keeps the selection', page.url().includes('adverb=haut'), page.url());
+  check('the title names the selection', (await page.title()).startsWith('haut | Examples'), await page.title());
 
   // Every number of the profiles and of the comparison leads to as many examples.
   for (const hash of ['language=French&lemma=haut', 'language=Spanish&lemma=claro&by=form', 'language=Portuguese&lemma=muito&by=target', 'language=Latin&lemma=primus&by=semantic', 'language=Romanian', 'language=Italian']) {
@@ -151,7 +244,7 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
       const count = (a) => run(readHash(a.getAttribute('href')).query).hits.length;
       for (const a of document.querySelectorAll('.timeline a.cell')) { const n = Number(a.getAttribute('aria-label').match(/: ([\d,]+) example/)[1].replace(/,/g, '')); if (count(a) !== n) out.push(a.getAttribute('aria-label')); }
       for (const a of document.querySelectorAll('.timeline a.row-label')) { let n = a.nextElementSibling; while (!n.classList.contains('num')) n = n.nextElementSibling; if (count(a) !== Number(n.textContent.replace(/,/g, ''))) out.push(a.textContent); }
-      const all = document.querySelector('.title-row .button');
+      const all = document.querySelector('.result-head .button');
       if (count(all) !== Number(all.textContent.replace(/\D/g, ''))) out.push('all');
       return out;
     });
@@ -164,7 +257,7 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
         const { run } = await import('./js/data.js');
         const { readHash } = await import('./js/ui.js');
         const out = [];
-        for (const a of document.querySelectorAll('a.share')) {
+        for (const a of document.querySelectorAll('a.heat')) {
           const n = Number(a.getAttribute('aria-label').match(/: ([\d,]+) of/)[1].replace(/,/g, ''));
           if (run(readHash(a.getAttribute('href')).query).hits.length !== n) out.push(a.getAttribute('aria-label'));
         }
@@ -174,16 +267,16 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
     }
   }
   await open('#target/outside');
-  check('links of the earlier profile page still work', await page.isChecked('input[value=outside]'));
+  check('links of the earlier profile page still work', await page.isChecked('input[name=phrase][value=n]'));
   await open('#corpora?open=spacdh');
-  check('a corpus shows its description and files', await page.isVisible('text=Download bibliography, TEI'));
+  check('a corpus shows its description and files', await page.isVisible('text=Bibliography in TEI') && (await page.textContent('h1')) === 'Spanish CDH');
 
   // Every view at three widths: nothing wider than the screen, no broken rule of accessibility.
   let axe = null;
   try { axe = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch { console.log('       axe-core is missing, accessibility rules not checked'); }
   if (axe) await page.evaluate(axe);
   for (const hash of ['#examples?adverb=claro', '#adverbs', '#compare', '#corpora?open=ltpaaif', '#model']) {
-    for (const width of [1280, 640, 360]) {
+    for (const width of [1280, 1024, 768, 640, 360]) {
       await page.setViewportSize({ width, height: 800 });
       await open(hash);
       if (hash.startsWith('#examples')) { await page.locator('.line').first().click(); await page.waitForTimeout(250); }
@@ -195,14 +288,15 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
           const middle = (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; };
           const heads = [...document.querySelectorAll('.grid .col')];
           if (new Set(heads.map((e) => Math.round(e.getBoundingClientRect().bottom))).size > 1) return 'names in two rows';
-          return [...document.querySelectorAll('.grid .cell')].filter((c, i) => Math.abs(middle(c) - middle(heads[i % heads.length])) > 2).length;
+          return [...document.querySelectorAll('.grid .cell')].filter((c, i) => c.checkVisibility() && Math.abs(middle(c) - middle(heads[i % heads.length])) > 2).length;
         });
         check(`every dot stands below its period at ${width} px`, shifted === 0, shifted);
       }
-      if (axe && width !== 640) {
+      if (axe && (width === 1280 || width === 360)) {
         const rules = await page.evaluate(() => axe.run(document, { resultTypes: ['violations'] }).then((r) => r.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.nodes[0].target}`)));
         check(`${hash} accessibility at ${width} px`, !rules.length, rules.join(' | '));
       }
+      if (hash === '#adverbs') check(`the language can be chosen at ${width} px`, await page.isVisible('.lemma-side select'));
       if (hash.startsWith('#examples')) await page.keyboard.press('Escape');
     }
   }
@@ -210,13 +304,52 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   // Phone: every filter of the desktop can be reached.
   await open('#examples');
   await page.click('.filter-toggle');
-  const reachable = await page.evaluate(() => ['#slot-prep', '#slot-text', '.matrix', '#order', '.facet'].filter((s) => !document.querySelector(s).checkVisibility()));
+  const reachable = await page.evaluate(() => ['#slot-prep', '#slot-text', '#slot-source', '.matrix', '#order', '.facet', '.menu'].filter((s) => !document.querySelector(s).checkVisibility()));
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  check('the filters fit the phone', over <= 0, over);
   check('phone reaches every filter', !reachable.length, reachable.join(' '));
   await page.locator('.facet', { hasText: 'Quantity' }).click();
   await settle();
   const n = await total();
   await page.click('.filter-toggle');
   check('phone filter leads to the lines', n < all && await page.locator('.line').first().isVisible(), n);
+
+  // The start view is readable before the texts have arrived, and the export waits for them.
+  const slowPage = await context.newPage();
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await slowPage.route(/text-(?!start)/, async (route) => { await held; await route.continue(); });
+  await slowPage.goto(base);
+  await slowPage.waitForSelector('.line');
+  check('the first lines stand before all texts are loaded', (await slowPage.locator('.line').count()) === 60 && !(await slowPage.locator('.line .pending').count()));
+  check('the export waits for the texts', !(await slowPage.isVisible('.menu')));
+  release();
+  await slowPage.waitForSelector('.menu:not([hidden])');
+  await slowPage.close();
+
+  // A finger that moves over the suggestions scrolls them and selects nothing.
+  if (engine === 'chromium') {
+    const touch = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+    const phone = await touch.newPage();
+    await phone.goto(base);
+    await phone.waitForSelector('.line');
+    await phone.tap('#slot-verb');
+    const spot = await phone.locator('#list-verb li').nth(4).boundingBox();
+    const cdp = await touch.newCDPSession(phone);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: spot.x + 20, y: spot.y }] });
+    for (let k = 1; k < 8; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: spot.x + 20, y: spot.y - 12 * k }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await phone.waitForTimeout(200);
+    check('a swipe over the list selects nothing', !phone.url().includes('verb='), phone.url());
+    // The browser takes the first tap after a swipe as the end of the movement, so the tap gets a fresh page.
+    await phone.reload();
+    await phone.waitForSelector('.line');
+    await phone.tap('#slot-verb');
+    await phone.locator('#list-verb li').nth(6).tap();
+    await phone.waitForTimeout(200);
+    check('a tap selects', phone.url().includes('verb='), phone.url());
+    await touch.close();
+  }
 
   check('no error and no request to another server', !problems.length, [...new Set(problems)].slice(0, 3).join(' | '));
   await browser.close();

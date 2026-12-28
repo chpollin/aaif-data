@@ -1,20 +1,33 @@
 // Loads the files written by 05_explorer.py and answers every filter and count in the browser.
 
-/** Reader-facing names. The abbreviations of the database stay in the corpora view and the export. */
+/**
+ * Reader-facing names, one per corpus and short enough for the margin of an example line.
+ * The full titles and abbreviations of the database stand in the corpora view and the export.
+ */
 export const CORPUS_NAMES = {
   ltpaaif: 'Latin',
-  fradhaa: 'French historical dictionary',
+  fradhaa: 'French dictionary',
   fraweb: 'French web',
   itaaaif: 'Southern Italian',
-  spapsh3: 'Spanish Sintaxis histórica',
+  spapsh3: 'Spanish Sintaxis',
   spacdh: 'Spanish CDH',
-  spapcordiam: 'American Spanish CORDIAM',
+  spapcordiam: 'Spanish CORDIAM',
   ptapmdeg: 'Brazilian Portuguese',
   roadpaaif: 'Old Romanian',
 };
-/** Names short enough for the margin of an example line. */
-export const SHORT_NAMES = { ...CORPUS_NAMES, fradhaa: 'French dictionary', spapsh3: 'Spanish Sintaxis', spapcordiam: 'Spanish CORDIAM' };
 export const CORPUS_ORDER = Object.keys(CORPUS_NAMES);
+/** How each corpus was collected, condensed from its description. Without it a gap looks like a finding. */
+export const COLLECTED = {
+  ltpaaif: 'Prepositional phrases only, from classical texts read one by one',
+  fradhaa: 'Found in Frantext and other text collections by searching for known pairs of verb and adverb',
+  fraweb: 'Found on the web by searching for the pairs of the French dictionary',
+  itaaaif: 'Individual reading of texts from Naples, Salento, Sicily and Calabria',
+  spapsh3: '18 texts from five centuries, each read up to 64,000 words',
+  spacdh: 'Found by searching for frequent adjectives after a verb, other patterns were not searched',
+  spapcordiam: 'Found by searching for the adverbs of the two other Spanish corpora',
+  ptapmdeg: 'Interviews and written texts of the 1990s from five cities, read in full',
+  roadpaaif: 'Ten texts, up to 30 pages of each read',
+};
 export const LANGUAGES = {
   ltpaaif: 'Latin', fradhaa: 'French', fraweb: 'French', itaaaif: 'Italian', spapsh3: 'Spanish',
   spacdh: 'Spanish', spapcordiam: 'Spanish', ptapmdeg: 'Portuguese', roadpaaif: 'Romanian',
@@ -51,32 +64,78 @@ export function fold(text) {
   return out;
 }
 
-/** A search for "coeur" also finds the spelling with the ligature. */
-export function spellings(text) {
-  const plain = fold(text);
-  return [...new Set([plain, plain.replaceAll('oe', 'œ').replaceAll('ae', 'æ'), plain.replaceAll('œ', 'oe').replaceAll('æ', 'ae')])];
+/**
+ * Text as the search compares it: folded, punctuation and spacing reduced to single spaces, one space
+ * after an apostrophe, so that "l'eau" holds the word "eau". With `map` it returns the place of
+ * every character in the original as well.
+ */
+export function searchable(text, map) {
+  const folded = fold(text);
+  let out = ' ';
+  map?.push(0);
+  for (let i = 0; i < folded.length; i++) {
+    const c = folded[i];
+    const letter = /[\p{L}\p{N}]/u.test(c) || c === "'";
+    if (letter) { out += c; map?.push(i); }
+    if ((!letter || c === "'") && out.at(-1) !== ' ') { out += ' '; map?.push(i); }
+  }
+  if (out.at(-1) !== ' ') { out += ' '; map?.push(folded.length); }
+  return out;
+}
+
+/** What to look for: "coeur" also in the spelling with the ligature, whole words between spaces. */
+export function needles(text, whole) {
+  const plain = searchable(text.normalize('NFC')).trim();
+  if (!plain) return [];
+  const forms = new Set([plain, plain.replaceAll('oe', 'œ').replaceAll('ae', 'æ'), plain.replaceAll('œ', 'oe').replaceAll('æ', 'ae')]);
+  return [...forms].map((n) => (whole ? ` ${n} ` : n));
 }
 
 export const db = { ready: false, textsReady: false };
+// The bibliographies name regions in the language of the source.
+const REGION_NAMES = {
+  España: 'Spain', México: 'Mexico', Perú: 'Peru', Panamá: 'Panama', 'República Dominicana': 'Dominican Republic',
+  USA: 'United States', Napoli: 'Naples, Italy', Salento: 'Salento, Italy', Sicilia: 'Sicily, Italy', Calabria: 'Calabria, Italy',
+  Natal: 'Natal, Brazil', 'Rio de Janeiro': 'Rio de Janeiro, Brazil', 'Juiz de Fora': 'Juiz de Fora, Brazil', Nitéroi: 'Niterói, Brazil', 'Rio Grande': 'Rio Grande, Brazil',
+};
+/** All Spanish examples from outside Spain. They come from three corpora and over twenty countries. */
+export const AMERICA = '_america';
+export const regionName = (region) => (region === AMERICA ? 'Spanish America, all' : REGION_NAMES[region] ?? region);
+
+// Relative to this module, so the interface also works inside a page at another address.
+const DATA = new URL('../data/', import.meta.url);
 const listeners = new Set();
 export const onTexts = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
-async function json(path) {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error(`${path} answered ${response.status}`);
-  return response.json();
+/**
+ * Reads a packed file. GAMS sends files as they are, so the data are packed by 05_explorer.py. A server
+ * that announces the packing lets the browser unpack it, therefore the first bytes decide.
+ */
+async function json(name) {
+  // The browser asks whether a file has changed instead of using an old copy unseen.
+  const response = await fetch(new URL(`${name}.gz`, DATA), { cache: 'no-cache' });
+  if (!response.ok) throw new Error(`${name} answered ${response.status}`);
+  const bytes = await response.arrayBuffer();
+  const [first, second] = new Uint8Array(bytes, 0, 2);
+  if (first !== 0x1f || second !== 0x8b) return JSON.parse(new TextDecoder().decode(bytes));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+}
+
+let meta;
+/** Names of the corpora and categories. The text page of a corpus on GAMS needs nothing else. */
+export async function loadCategories() {
+  meta ??= json('corpora.json');
+  const { corpora, categories } = await meta;
+  Object.assign(db, { meta: corpora, categories, category: Object.fromEntries(categories.map((c) => [c.key, c])) });
 }
 
 export async function load() {
-  const [index, meta] = await Promise.all([json('data/index.json'), json('data/corpora.json')]);
+  const [index, first] = await Promise.all([json('index.json'), json('text-start.json'), loadCategories()]);
   const n = index.adverbs.length;
   Object.assign(db, index, {
     n,
-    meta: meta.corpora,
-    categories: meta.categories,
-    category: Object.fromEntries(meta.categories.map((c) => [c.key, c])),
     unitOf: new Int32Array(n), position: new Int16Array(n), lemmaOf: new Int32Array(n),
-    formOf: new Int32Array(n), codeOf: new Int32Array(n), corpusOf: new Uint8Array(n), epochOf: new Uint8Array(n),
+    formOf: new Int32Array(n), codeOf: new Int32Array(n), pairOf: new Int32Array(n), corpusOf: new Uint8Array(n), epochOf: new Uint8Array(n),
     texts: new Array(index.units.length), folded: new Array(index.units.length), offsets: [],
   });
   index.adverbs.forEach(([unit, position, lemma, form, code], i) => {
@@ -93,13 +152,18 @@ export async function load() {
       return char === '_' ? '_none' : char in values ? char : '_odd';
     });
   }
-  db.lemmaForms = new Map();
+  // A written form belongs to its lemma, the same spelling can occur under several.
+  const pairs = new Map();
+  db.pairs = [];
   for (let i = 0; i < n; i++) {
-    const lemma = db.lemmaOf[i];
-    if (!db.lemmaForms.has(lemma)) db.lemmaForms.set(lemma, new Set());
-    db.lemmaForms.get(lemma).add(db.formOf[i]);
+    const key = `${db.lemmaOf[i]}|${db.formOf[i]}`;
+    if (!pairs.has(key)) { pairs.set(key, db.pairs.length); db.pairs.push([db.lemmaOf[i], db.formOf[i]]); }
+    db.pairOf[i] = pairs.get(key);
   }
+  db.american = index.units.map(([corpus, source]) => LANGUAGES[index.corpus[corpus]] === 'Spanish' && !['España', ''].includes(index.sources[source][4]));
   db.ids = Object.fromEntries(['lemmas', 'verbs', 'preps'].map((t) => [t, new Map(db[t].map((v, i) => [v, i]))]));
+  // The first lines of the start view can be read before the texts of all corpora have arrived.
+  for (const [unit, text] of first) db.texts[unit] = text;
   db.ready = true;
   loadTexts();
 }
@@ -107,15 +171,27 @@ export async function load() {
 async function loadTexts() {
   await Promise.all(db.corpus.map(async (key, corpus) => {
     try {
-      const texts = await json(`data/text-${key}.json`);
+      const texts = await json(`text-${key}.json`);
       texts.forEach((t, i) => { db.texts[db.offsets[corpus] + i] = t; });
     } catch (error) {
       db.textError = `The example texts of ${CORPUS_NAMES[key]} could not be loaded (${error.message}).`;
     }
     listeners.forEach((fn) => fn());
   }));
-  db.textsReady = true;
+  db.textsReady = !db.textError;
+  db.textsSettled = true;
   listeners.forEach((fn) => fn());
+  prepareSearch();
+}
+
+/** Prepares the texts for the search in idle moments, so the first search answers at once. */
+function prepareSearch(from = 0) {
+  const idle = globalThis.requestIdleCallback ?? ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 30));
+  idle((deadline) => {
+    let unit = from;
+    while (unit < db.texts.length && deadline.timeRemaining() > 2) foldedText(unit++);
+    if (unit < db.texts.length) prepareSearch(unit);
+  });
 }
 
 export function plainText(unit) {
@@ -125,7 +201,7 @@ export function plainText(unit) {
 }
 
 function foldedText(unit) {
-  return (db.folded[unit] ??= db.texts[unit] ? fold(plainText(unit)) : undefined) ?? '';
+  return (db.folded[unit] ??= db.texts[unit] ? searchable(plainText(unit)) : undefined) ?? '';
 }
 
 /**
@@ -142,8 +218,9 @@ function byExampleId(id) {
 }
 
 export const CATEGORY_KEYS = ['target', 'semantic', 'structure', 'inflection', 'pp', 'modified', 'coordinated', 'reduplicated'];
-export const LIST_KEYS = ['corpus', 'epoch', ...CATEGORY_KEYS];
-export const WORD_KEYS = ['adverb', 'verb', 'prep', 'text', 'form', 'example'];
+export const LIST_KEYS = ['corpus', 'epoch', 'region', ...CATEGORY_KEYS];
+export const WORD_KEYS = ['adverb', 'verb', 'prep', 'text', 'source', 'form', 'example'];
+const regionOf = (i) => db.sources[db.units[db.unitOf[i]][1]][4];
 
 /**
  * Filters all adverbs in one pass. A record that fails exactly one group still counts for that group,
@@ -157,13 +234,25 @@ export function run(query) {
     const { counts } = run({ ...query, example: '' });
     counts.cells = db.corpus.map(() => new Int32Array(EPOCHS.length));
     if (i >= 0) counts.cells[db.corpusOf[i]][db.epochOf[i]] = 1;
+    counts.reach = counts.cells;
     return { hits: i >= 0 ? [i] : [], counts };
   }
   const tests = [];
   const add = (group, test) => tests.push([group, test]);
+  // Corpus and period stand last, so an example that fails only these two is still seen to the end.
+  const isPlace = (group) => group === 'corpus' || group === 'epoch';
   const has = (key) => query[key]?.length;
   if (has('corpus')) { const s = new Set(query.corpus.map((k) => db.corpus.indexOf(k))); add('corpus', (i) => s.has(db.corpusOf[i])); }
   if (has('epoch')) { const s = new Set(query.epoch.map((k) => EPOCHS.findIndex((e) => e.key === k))); add('epoch', (i) => s.has(db.epochOf[i])); }
+  if (has('region')) {
+    const s = new Set(query.region);
+    add('region', (i) => s.has(regionOf(i)) || (s.has(AMERICA) && db.american[db.unitOf[i]]));
+  }
+  if (query.source) {
+    const search = needles(query.source);
+    const pass = db.sources.map(([author, title]) => { const text = searchable(`${author} ${title}`); return search.some((n) => text.includes(n)); });
+    add('source', (i) => pass[db.units[db.unitOf[i]][1]]);
+  }
   for (const key of CATEGORY_KEYS) {
     if (!has(key)) continue;
     const s = new Set(query[key]);
@@ -177,20 +266,28 @@ export function run(query) {
   }
   if (query.verb) { const id = db.ids.verbs.get(query.verb) ?? -1; add('verb', (i) => db.units[db.unitOf[i]][2].includes(id)); }
   if (query.prep) { const id = db.ids.preps.get(query.prep) ?? -1; add('prep', (i) => db.units[db.unitOf[i]][3] === id); }
-  if (query.text) { const needles = spellings(query.text); add('text', (i) => { const text = foldedText(db.unitOf[i]); return needles.some((n) => text.includes(n)); }); }
+  if (query.text) { const search = needles(query.text, query.whole); add('text', (i) => { const text = foldedText(db.unitOf[i]); return search.some((n) => text.includes(n)); }); }
+  tests.sort(([a], [b]) => isPlace(a) - isPlace(b));
 
   const hits = [];
   const counts = {
-    adverb: new Int32Array(db.lemmas.length), verb: new Int32Array(db.verbs.length), prep: new Int32Array(db.preps.length),
+    region: {}, pair: new Int32Array(db.pairs.length), adverb: new Int32Array(db.lemmas.length), verb: new Int32Array(db.verbs.length), prep: new Int32Array(db.preps.length),
     cells: db.corpus.map(() => new Int32Array(EPOCHS.length)),
+    // What the filters other than corpus and period find in every corpus and period.
+    reach: db.corpus.map(() => new Int32Array(EPOCHS.length)),
   };
   const codeCounts = Object.fromEntries(CATEGORY_KEYS.map((k) => [k, new Int32Array(db.codes.length)]));
   for (let i = 0; i < db.n; i++) {
     let failed = null;
     let fails = 0;
+    let reached = true;
     for (const [group, test] of tests) {
-      if (!test(i)) { failed = group; if (++fails > 1) break; }
+      if (test(i)) continue;
+      reached &&= isPlace(group);
+      failed = group;
+      if (++fails > 1 && !reached) break;
     }
+    if (reached) counts.reach[db.corpusOf[i]][db.epochOf[i]]++;
     if (fails > 1) continue;
     const unit = db.units[db.unitOf[i]];
     if (!fails) {
@@ -198,7 +295,12 @@ export function run(query) {
       counts.cells[db.corpusOf[i]][db.epochOf[i]]++;
       for (const key of CATEGORY_KEYS) codeCounts[key][db.codeOf[i]]++;
     } else if (codeCounts[failed]) codeCounts[failed][db.codeOf[i]]++;
-    if (!fails || failed === 'adverb') counts.adverb[db.lemmaOf[i]]++;
+    if (!fails || failed === 'adverb') { counts.adverb[db.lemmaOf[i]]++; counts.pair[db.pairOf[i]]++; }
+    if (!fails || failed === 'region') {
+      const region = regionOf(i);
+      if (region) counts.region[region] = (counts.region[region] ?? 0) + 1;
+      if (db.american[db.unitOf[i]]) counts.region[AMERICA] = (counts.region[AMERICA] ?? 0) + 1;
+    }
     if (!fails || failed === 'verb') for (const v of new Set(unit[2])) counts.verb[v]++;
     if (!fails || failed === 'prep') counts.prep[unit[3]]++;
   }
@@ -212,7 +314,30 @@ export function run(query) {
 
 export const everything = () => (db.everything ??= run({}));
 
+/**
+ * Brings an address into the form the interface writes: known values only, words in the spelling of
+ * the database. Returns the query and what was left out, so that no filter works unseen.
+ */
+export function checked(query) {
+  const clean = { ...query };
+  const unknown = [];
+  const known = { corpus: db.corpus, epoch: EPOCHS.map((e) => e.key), region: Object.keys(everything().counts.region) };
+  for (const key of CATEGORY_KEYS) known[key] = Object.keys(everything().counts[key]);
+  for (const key of LIST_KEYS) {
+    if (!query[key]) continue;
+    clean[key] = query[key].filter((v) => known[key].includes(v));
+    unknown.push(...query[key].filter((v) => !known[key].includes(v)));
+  }
+  for (const [key, table] of [['adverb', 'lemmas'], ['verb', 'verbs'], ['prep', 'preps']]) {
+    if (!query[key] || db.ids[table].has(query[key])) continue;
+    const word = db[table].find((w) => fold(w) === fold(query[key]));
+    if (word) clean[key] = word;
+  }
+  return { query: clean, unknown };
+}
+
 export function valueLabel(category, value) {
+  if (category === 'region') return regionName(value);
   if (value === '_none') return 'Not recorded';
   if (value === '_odd') return 'Unclear code';
   return db.category[category].values[value];
@@ -262,7 +387,7 @@ const neighbour = (i, before) => {
 };
 
 export const ORDERS = {
-  mixed: 'Mixed',
+  mixed: 'Corpora in turn',
   year: 'Oldest first',
   adverb: 'Adverb',
   verb: 'Verb',
@@ -321,3 +446,32 @@ export function gloss([type, , , code, flags]) {
   if (type === 't') return ['article', agreement].filter(Boolean);
   return ['possessive', agreement].filter(Boolean);
 }
+
+// Condensed from the annotation model (Gerhalter 2021), sections 2.1 to 2.3.
+export const MEANINGS = {
+  'target.v': 'How the action happens',
+  'target.s': 'The action and the one who acts',
+  'target.o': 'The action and its object, sometimes agreeing with the object',
+  'target.S': 'The whole statement, including discourse markers',
+  'target.A': 'Another adverb',
+  'target.a': 'An adjective or participle',
+  'target.n': 'A noun, numeral or phrase without the verb',
+  'target.O': 'None of the above',
+  'semantic.m': 'The way something happens',
+  'semantic.q': 'An amount or a degree',
+  'semantic.t': 'A circumstance of time',
+  'semantic.l': 'A place or a direction',
+  'semantic.d': 'The attitude of the speaker or the organisation of the talk',
+  'semantic.s': 'Focus on one part, as with only, just or especially',
+  'semantic.u': 'None of the above',
+  'structure.a': 'An adjective used as an adverb without a suffix',
+  'structure.n': 'A noun in adverbial use',
+  'structure.O': 'None of the above',
+  'inflection.u': 'The basic form, identical with the masculine singular',
+  'inflection.a': 'French only, the ending is heard',
+  'inflection.i': 'French only, the ending is only written',
+  'pp.p': 'Part of a fixed phrase that begins with a preposition',
+  'modified.m': 'Another adverb intensifies or limits it',
+  'coordinated.c': 'Joined with a second adverb of the same function',
+  'reduplicated.r': 'The same adverb said twice',
+};

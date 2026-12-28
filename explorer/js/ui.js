@@ -1,5 +1,7 @@
-// Small shared building blocks: elements, links, the dot timeline, one example with its gloss.
-import { CORPUS_NAMES, EPOCHS, db, fold, spellings, gloss, plainText, source, yearLabel, LIST_KEYS, WORD_KEYS } from './data.js';
+// Small shared building blocks: elements, links, active filters, the dots, one example with its gloss.
+import {
+  CATEGORY_KEYS, CORPUS_NAMES, EPOCHS, LIST_KEYS, WORD_KEYS, db, exampleId, gloss, needles, plainText, regionName, searchable, source, valueLabel,
+} from './data.js';
 
 const number = new Intl.NumberFormat('en');
 export const fmt = (n) => number.format(n);
@@ -14,14 +16,16 @@ export function h(tag, props = {}, ...children) {
     else if (key === 'style') for (const [k, v] of Object.entries(value)) node.style.setProperty(k, v);
     else node.setAttribute(key, value === true ? '' : value);
   }
-  node.append(...children.flat().filter((c) => c !== undefined && c !== null && c !== false));
+  node.append(...children.flat().filter((c) => c !== undefined && c !== null && c !== false && c !== ''));
   return node;
 }
 
+/** A share in whole percent. What is almost nothing or almost everything stays recognisable. */
 export function percent(count, total) {
   if (!total || !count) return '0%';
   const value = (100 * count) / total;
-  return value < 0.5 ? '<1%' : `${Math.round(value)}%`;
+  if (value < 0.5) return '<1%';
+  return value > 99.5 && count < total ? '>99%' : `${Math.round(value)}%`;
 }
 
 /** Address of a view with its state, so every selection can be linked. */
@@ -44,9 +48,72 @@ export function readHash(hash = location.hash) {
 
 export const filtersOf = (query) => [...LIST_KEYS, ...WORD_KEYS].filter((k) => query[k]?.length);
 
+// What a value of a category says outside its group, where the heading is missing.
+const TARGETS = { v: 'Modifies verb', s: 'Modifies verb and subject', o: 'Modifies verb and object', S: 'Modifies sentence', A: 'Modifies adverb', a: 'Modifies adjective', n: 'Modifies noun or syntagm', O: 'Modifies something else' };
+const YES_NO = {
+  pp: ['p', 'In a prepositional phrase', 'Not in a prepositional phrase'], modified: ['m', 'Itself modified', 'Not itself modified'],
+  coordinated: ['c', 'Coordinated', 'Not coordinated'], reduplicated: ['r', 'Doubled', 'Not doubled'],
+};
+const NAMES = { target: 'target', semantic: 'meaning', structure: 'form', inflection: 'ending', pp: 'phrase', modified: 'modification', coordinated: 'coordination', reduplicated: 'doubling' };
+
+function conditionLabel(key, value) {
+  if (value === '_none') return `${NAMES[key][0].toUpperCase()}${NAMES[key].slice(1)} not recorded`;
+  if (key === 'target') return TARGETS[value] ?? valueLabel(key, value);
+  if (key in YES_NO) return value === YES_NO[key][0] ? YES_NO[key][1] : YES_NO[key][2];
+  return valueLabel(key, value);
+}
+
+/** Every active condition with its words, its colour and the query that remains without it. */
+export function conditions(query) {
+  const out = [];
+  const word = (key, label, cls, also = {}) => query[key] && out.push({ label, cls, rest: { ...query, [key]: '', ...also } });
+  word('verb', query.verb, 'w-verb');
+  word('prep', query.prep, 'w-prep');
+  if (query.form) out.push({ label: `written ${query.form}`, cls: 'w-adverb', rest: { ...query, form: '' } });
+  word('adverb', query.adverb, 'w-adverb', { form: '' });
+  word('text', `“${query.text}”`, '', { whole: '' });
+  word('source', `Source “${query.source}”`, '');
+  word('example', 'One linked example', '');
+  for (const key of ['corpus', 'region', ...CATEGORY_KEYS]) {
+    for (const value of query[key] ?? []) {
+      const label = key === 'corpus' ? CORPUS_NAMES[value] : key === 'region' ? regionName(value) : conditionLabel(key, value);
+      out.push({ label, cls: '', rest: { ...query, [key]: query[key].filter((v) => v !== value) } });
+    }
+  }
+  // Neighbouring centuries read as one span.
+  const chosen = EPOCHS.map((e) => query.epoch?.includes(e.key));
+  for (let from = 0; from < EPOCHS.length; from++) {
+    if (!chosen[from]) continue;
+    let to = from;
+    while (chosen[to + 1] && EPOCHS[to + 1].key !== 'none') to++;
+    const keys = EPOCHS.slice(from, to + 1).map((e) => e.key);
+    out.push({ label: to > from ? `${EPOCHS[from].label} to ${EPOCHS[to].name}` : EPOCHS[from].name, cls: '', rest: { ...query, epoch: query.epoch.filter((k) => !keys.includes(k)) } });
+    from = to;
+  }
+  return out;
+}
+
+/** The active conditions as buttons, each removes its own. */
+export function chips(query, go, label = (c) => c.label) {
+  return conditions(query).map((c) => h('button', { type: 'button', class: `chip ${c.cls}`, 'aria-label': `Remove ${c.label}`, onclick: () => go(c.rest) }, label(c)));
+}
+
+/** Corpora in which a selection has nothing. A long list would say less than its length. */
+export function nothingIn(keys) {
+  if (!keys.length) return '';
+  return keys.length > 3 ? `Nothing found in the other ${keys.length} corpora.` : `Nothing found in ${keys.map((k) => CORPUS_NAMES[k]).join(', ')}.`;
+}
+
+/** Tells a screen reader what changed, without moving the focus. */
+export function announce(text) {
+  let box = document.getElementById('announcer');
+  if (!box) { box = h('div', { id: 'announcer', class: 'unseen', role: 'status' }); document.body.append(box); }
+  box.textContent = text;
+}
+
 /** Shows the accessible name of a mark as a tooltip, on pointer and keyboard focus alike. */
 export function tip(node) {
-  const box = document.getElementById('tip');
+  const box = tipBox();
   const show = () => {
     box.textContent = node.getAttribute('aria-label');
     box.hidden = false;
@@ -56,35 +123,49 @@ export function tip(node) {
     box.style.left = `${left}px`;
     box.style.top = `${above > 60 ? above : r.bottom + 6}px`;
   };
-  const hide = () => { box.hidden = true; };
   node.addEventListener('mouseenter', show);
   node.addEventListener('focus', show);
-  node.addEventListener('mouseleave', hide);
-  node.addEventListener('blur', hide);
+  node.addEventListener('mouseleave', hideTip);
+  node.addEventListener('blur', hideTip);
   return node;
 }
 
-export const hideTip = () => { document.getElementById('tip').hidden = true; };
+function tipBox() {
+  let box = document.getElementById('tip');
+  if (!box) {
+    box = h('div', { id: 'tip', role: 'tooltip', hidden: true });
+    document.body.append(box);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+  }
+  return box;
+}
 
-/** One dot. Its area is proportional to the count, `ghost` is the total behind a selection. */
-export function dot(count, max, size, ghost = 0) {
-  const diameter = (n) => (n ? Math.max(4, Math.sqrt(n / max) * size) : 0);
-  return h('span', { class: 'dot', 'aria-hidden': 'true' },
-    ghost > count ? h('i', { class: 'ghost', style: { '--d': `${diameter(ghost).toFixed(1)}px` } }) : null,
-    count ? h('i', { style: { '--d': `${diameter(count).toFixed(1)}px` } }) : null);
+export const hideTip = () => { tipBox().hidden = true; };
+
+/**
+ * One dot. Larger counts get larger dots, but by less than their area, because the counts reach from one
+ * to several thousand and a true area would draw half of them at the smallest visible size.
+ */
+export function dot(count, max, size, cls = '') {
+  const diameter = Math.max(3, (count / max) ** 0.4 * size);
+  return h('span', { class: `dot ${cls}`, 'aria-hidden': 'true' }, h('i', { style: { '--d': `${diameter.toFixed(1)}px` } }));
 }
 
 /** Splits text at the searched words, so a full-text match is visible where it occurs. */
-export function marked(text, needle) {
-  if (!needle) return [text];
-  const folded = fold(text);
-  const search = spellings(needle).find((n) => folded.includes(n));
+export function marked(text, query) {
+  if (!query.text) return [text];
+  const map = [];
+  const folded = searchable(text, map);
+  const search = needles(query.text, query.whole).find((n) => folded.includes(n));
   if (!search) return [text];
   const out = [];
   let from = 0;
-  for (let at = folded.indexOf(search); at >= 0; at = folded.indexOf(search, from)) {
-    out.push(text.slice(from, at), h('mark', {}, text.slice(at, at + search.length)));
-    from = at + search.length;
+  for (let at = folded.indexOf(search); at >= 0; at = folded.indexOf(search, at + search.length - 1)) {
+    const start = map[at + (search.startsWith(' ') ? 1 : 0)];
+    const end = map[at + search.length - (search.endsWith(' ') ? 2 : 1)] + 1;
+    out.push(text.slice(from, start), h('mark', {}, text.slice(start, end)));
+    from = end;
+    if (search.length < 2) at++;
   }
   out.push(text.slice(from));
   return out.filter((t) => t !== '');
@@ -101,24 +182,29 @@ export function phrase(i) {
 }
 
 /** The whole context, the syntagm set as an interlinear gloss. */
-export function glossed(i, needle) {
+export function glossed(i, query = {}) {
   const [left, segments, rest] = db.texts[db.unitOf[i]];
   // Punctuation after the syntagm stays with it, so the next line does not begin with a comma.
   const closing = rest.match(/^\s*[,.;:!?)»”]+/)?.[0] ?? '';
   const right = rest.slice(closing.length);
-  const line = segments.map((s) => {
-    if (typeof s === 'string') return s.trim() ? h('span', { class: /^\s*[,.;:!?)]/.test(s) ? 'plain tight' : 'plain' }, marked(s.trim(), needle)) : ' ';
-    const lines = gloss(s);
+  // Punctuation belongs to the word before it and stands inside its box.
+  const mark = (s) => (typeof s === 'string' ? s : '').match(/^\s*([,.;:!?)»”]+)/)?.[1] ?? '';
+  const line = segments.map((s, at) => {
+    if (typeof s === 'string') {
+      const text = s.trim().slice(at ? mark(s).length : 0).trim();
+      return text ? h('span', { class: 'plain' }, marked(text, query)) : ' ';
+    }
+    const after = at + 1 < segments.length ? mark(segments[at + 1]) : closing.trim();
     // A null subject is written with the empty-set sign, as is usual in linguistic glosses.
     return h('span', { class: `word ${CLASS_NAMES[s[0]]}` },
-      h('b', {}, s[1] || '∅'),
+      h('span', {}, h('b', {}, s[1] || '∅'), after && h('span', { class: 'mark' }, after)),
       s[2] && h('i', {}, s[2]),
-      lines.map((text) => h('small', {}, text)));
+      gloss(s).map((text) => h('small', {}, text)));
   });
   return h('div', { class: 'context' },
-    left.trim() && h('p', {}, marked(left, needle)),
-    h('div', { class: 'gloss' }, line, closing && h('span', { class: 'plain tight' }, closing.trim())),
-    /[\p{L}\p{N}]/u.test(right) && h('p', {}, marked(right, needle)));
+    left.trim() && h('p', {}, marked(left, query)),
+    h('div', { class: 'gloss' }, line, typeof segments.at(-1) === 'string' && closing && h('span', { class: 'plain tight' }, closing.trim())),
+    /[\p{L}\p{N}]/u.test(right) && h('p', {}, marked(right, query)));
 }
 
 export function reference(unit) {
@@ -127,15 +213,16 @@ export function reference(unit) {
   const host = s.url && URL.canParse(s.url) ? new URL(s.url).hostname.replace(/^www\./, '') : '';
   const name = [s.author, s.title || host].filter(Boolean).join(': ');
   const place = cited && (/^[\d\s,.\-–]+$/.test(cited) && s.year > 0 ? `p. ${cited}` : cited);
-  return { name: name || 'Source not identified', date: s.date || 'n.d.', place, region: s.place, url: s.url };
+  return { name: name || 'Source not identified', date: s.date || 'n.d.', place, region: regionName(s.place), url: s.url };
 }
+
+export const exampleLink = (i) => new URL(href('examples', { example: exampleId(i) }), location.href).href;
 
 export function citation(i) {
   const unit = db.unitOf[i];
   const r = reference(unit);
-  const meta = db.meta[db.corpusOf[i]];
   const text = plainText(unit).replace(/\s+/g, ' ').trim();
-  return `“${text}” (${[r.name, r.date, r.place].filter(Boolean).join(', ')}). In: ${meta.citation}`;
+  return `“${text}” (${[r.name, r.date, r.place, r.region].filter(Boolean).join(', ')}). In: ${db.meta[db.corpusOf[i]].citation} Example: ${exampleLink(i)}, accessed ${new Date().toISOString().slice(0, 10)}.`;
 }
 
 /** A button that copies text. Without clipboard access it is left out. */
@@ -150,8 +237,8 @@ export function copyButton(label, text) {
         button.textContent = 'Copied';
       } catch {
         button.textContent = 'Copying was blocked by the browser';
-        return;
       }
+      announce(button.textContent);
       setTimeout(() => { button.textContent = label; }, 1600);
     },
   }, label);
@@ -167,8 +254,19 @@ export function download(name, type, text) {
 export function segmented(label, options, value, onchange) {
   return h('div', { class: 'segmented', role: 'group', 'aria-label': label },
     Object.entries(options).map(([key, text]) => h('button', {
-      type: 'button', 'aria-pressed': String(key === value), onclick: () => onchange(key),
+      type: 'button', 'data-value': key, 'aria-pressed': String(key === value), onclick: () => onchange(key),
     }, text)));
 }
 
-export { CORPUS_NAMES, EPOCHS, yearLabel };
+/** A list of links as one tab stop, the arrow keys move inside it. */
+export function rove(list, links, current) {
+  links.forEach((a) => a.setAttribute('tabindex', a === current ? '0' : '-1'));
+  list.addEventListener('keydown', (event) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    let at = links.indexOf(event.target);
+    do at += step; while (links[at] && !links[at].checkVisibility());
+    links[at]?.focus();
+  });
+}

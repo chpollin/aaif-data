@@ -1,6 +1,6 @@
 // Profile of one adverb: with which verbs it occurs, since when, and in which meaning.
 import { CORPUS_ORDER, EPOCHS, LANGUAGES, db, fold, meaningOf, onTexts, source, valueLabel, UNDATED } from './data.js';
-import { dot, examplesLabel, fmt, h, hideTip, href, phrase, segmented, tip } from './ui.js';
+import { dot, examplesLabel, fmt, h, hideTip, href, phrase, rove, segmented, tip } from './ui.js';
 
 const ROWS = 14;
 const DIMENSIONS = { verb: 'Verb', target: 'What it modifies', semantic: 'Type of meaning', form: 'Written form' };
@@ -23,22 +23,26 @@ function allEntries() {
 }
 
 const languages = ['French', 'Spanish', 'Italian', 'Portuguese', 'Romanian', 'Latin'];
-// The Italian examples are in southern dialects under standard Italian lemmas.
-const languageName = (language) => (language === 'Italian' ? 'Southern Italian' : language);
+// These three languages are represented by one variety each.
+const VARIETIES = { Italian: 'Southern Italian', Portuguese: 'Brazilian Portuguese', Romanian: 'Old Romanian' };
+const languageName = (language) => VARIETIES[language] ?? language;
 const corporaOf = (language) => CORPUS_ORDER.filter((k) => LANGUAGES[k] === language);
 
 export function show(root, query, go) {
   hideTip();
   const list = allEntries();
-  const language = languages.includes(query.language) ? query.language : 'French';
+  // A link that names only the adverb leads to the language in which it is most frequent.
+  const asked = query.lemma && fold(query.lemma);
+  const language = languages.find((l) => l.toLowerCase() === query.language?.toLowerCase()) ?? list.find((e) => e.folded === asked)?.language ?? 'French';
   const inLanguage = list.filter((e) => e.language === language);
-  const entry = inLanguage.find((e) => e.lemma === query.lemma) ?? inLanguage[0];
+  const found = inLanguage.find((e) => e.lemma === query.lemma) ?? inLanguage.find((e) => e.folded === asked);
+  const entry = found ?? inLanguage[0];
 
   let side = root.querySelector('.lemma-side');
   if (!side || side.dataset.language !== language) {
     const items = inLanguage.map((e) => h('li', {}, h('a', { href: href('adverbs', { language, lemma: e.lemma }) },
-      h('span', { class: 'name', style: { '--share': `${(100 * e.hits.length) / inLanguage[0].hits.length}%` } }, e.lemma), h('span', { class: 'count' }, fmt(e.hits.length)))));
-    const nothing = h('p', { class: 'notice', hidden: true }, `No ${languageName(language)} adverb begins this way.`);
+      h('span', { class: 'name' }, e.lemma), h('span', { class: 'count' }, fmt(e.hits.length)))));
+    const nothing = h('p', { class: 'notice', hidden: true }, `No ${languageName(language)} adverb contains this.`);
     const search = h('input', { type: 'search', id: 'lemma-search', placeholder: 'Find an adverb', 'aria-label': 'Find an adverb', autocomplete: 'off', spellcheck: 'false', oninput: () => {
       const needle = fold(search.value.trim());
       let visible = 0;
@@ -49,14 +53,22 @@ export function show(root, query, go) {
       h('label', { class: 'order' }, 'Language', h('select', { onchange: (e) => go('adverbs', { language: e.target.value }) },
         languages.map((l) => h('option', { value: l, selected: l === language }, languageName(l))))),
       search, h('ol', { role: 'list', class: 'lemmas' }, items), nothing);
+    rove(side.querySelector('.lemmas'), items.map((li) => li.firstChild), null);
     root.replaceChildren(h('div', { class: 'with-side' }, side, h('div', { class: 'work' })));
   }
   const links = [...side.querySelectorAll('.lemmas a')];
-  links.forEach((a, i) => (inLanguage[i] === entry ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+  links.forEach((a, i) => {
+    const here = inLanguage[i] === entry;
+    if (here) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    a.tabIndex = here ? 0 : -1;
+  });
   const current = links[inLanguage.indexOf(entry)];
   const box = side.querySelector('.lemmas');
   if (current.offsetTop < box.scrollTop || current.offsetTop > box.scrollTop + box.clientHeight - 40) box.scrollTop = current.offsetTop - 120;
-  root.querySelector('.work').replaceChildren(...profile(entry, query, go));
+  const elsewhere = found || !asked ? [] : list.filter((e) => e.folded === asked).map((e) => h('a', { href: href('adverbs', { language: e.language, lemma: e.lemma }) }, languageName(e.language)));
+  root.querySelector('.work').replaceChildren(
+    ...(found || !asked ? [] : [h('p', { class: 'notice', role: 'status' }, `${languageName(language)} has no adverb “${query.lemma}”. `, ...(elsewhere.length ? ['It occurs in ', ...elsewhere.flatMap((a, i) => (i ? [', ', a] : [a])), '.'] : [`The most frequent one, ${entry.lemma}, is shown instead.`]))]),
+    ...(elsewhere.length ? [] : profile(entry, query, go)));
 }
 
 function profile(entry, query, go) {
@@ -94,14 +106,17 @@ function profile(entry, query, go) {
   };
   const linkable = (value) => !(dimension === 'verb' && !value) && value !== '_odd';
 
-  const grid = h('div', { class: 'timeline', style: { '--cols': columns.length } });
+  const colour = { verb: 'w-verb', form: 'w-adverb' }[dimension] ?? '';
+  // The Latin periods have longer names than the centuries.
+  const widths = columns.map((c) => (c < 3 ? '4.25rem' : 'minmax(1.75rem, 2.375rem)')).join(' ');
+  const grid = h('div', { class: 'timeline', style: { '--columns': widths } });
   const body = (limit) => {
     grid.replaceChildren(h('span', { class: 'corner' }, 'Examples per century'), ...columns.map((c) => h('span', { class: 'col' }, EPOCHS[c].label)), h('span', { class: 'col num' }, 'Total'),
-      h('span', { class: 'col gloss-col' }, dimension === 'verb' && rows.some((r) => r.meanings.size) ? 'Meaning in the historical dictionary' : 'For example'));
+      h('span', { class: 'col gloss-col' }, dimension === 'verb' && rows.some((r) => r.meanings.size) ? 'Meaning with this verb, from the French dictionary' : 'For example'));
     for (const r of rows.slice(0, limit)) {
       const name = label(r.value);
       const [meaning, uses] = (dimension === 'verb' && [...r.meanings].sort((a, b) => b[1] - a[1])[0]) || [];
-      grid.append(linkable(r.value) ? h('a', { class: 'row-label', href: target(r.value) }, name) : h('span', { class: 'row-label' }, name));
+      grid.append(linkable(r.value) ? h('a', { class: `row-label ${colour}`, href: target(r.value) }, name) : h('span', { class: 'row-label' }, name));
       for (const c of columns) {
         const n = r.cells[c];
         if (!n) { grid.append(h('span', { class: 'cell' })); continue; }
@@ -110,11 +125,11 @@ function profile(entry, query, go) {
           : h('span', { class: 'cell' }, dot(n, max, 28)));
       }
       grid.append(h('span', { class: 'num' }, fmt(r.hits.length)),
-        meaning ? h('span', { class: 'gloss-cell full', lang: 'fr' }, meaning,
+        meaning ? h('span', { class: 'gloss-cell full', lang: 'fr' }, `${meaning} `,
           // One combination can have several meanings, so the row says how far the one shown reaches.
           uses < r.hits.length && h('small', { lang: 'en' }, r.meanings.size > 1 ? `${uses} of ${r.hits.length} examples, ${r.meanings.size - 1} other meaning${r.meanings.size > 2 ? 's' : ''}` : `${uses} of ${r.hits.length} examples`)) : h('span', { class: 'gloss-cell' }, phrase(pickExample(r.hits))));
     }
-    if (rows.length > limit) grid.append(h('button', { type: 'button', class: 'button more', onclick: () => body(Infinity) }, `Show all ${fmt(rows.length)} rows`));
+    if (rows.length > limit) grid.append(h('button', { type: 'button', class: 'button more', onclick: () => { body(Infinity); grid.querySelectorAll('.row-label')[limit]?.focus(); } }, `Show all ${fmt(rows.length)} rows`));
   };
   body(ROWS);
   if (!db.textsReady) {
@@ -124,12 +139,12 @@ function profile(entry, query, go) {
   const dated = hits.map((i) => source(db.unitOf[i]).year).filter((y) => y > 0);
   const span = dated.length ? `, ${Math.min(...dated)} to ${Math.max(...dated)}` : '';
   return [
-    h('div', { class: 'title-row' },
+    h('div', { class: 'result-head' },
       h('h1', { class: 'lemma' }, lemma, h('span', {}, ` ${languageName(language)} adverb${span}`)),
       h('a', { class: 'button primary', href: href('examples', base) }, `Read ${examplesLabel(hits.length)}`)),
     h('div', { class: 'choice' }, h('span', {}, 'Group by'), segmented('Group by', DIMENSIONS, dimension, (by) => go('adverbs', { ...query, language, lemma, by }))),
-    h('p', { class: 'note' }, 'Larger dots mean more examples. The dots show what was collected, not how common a usage was. Select a name or a dot to read the examples.'),
     grid,
+    h('p', { class: 'note' }, 'Larger dots mean more examples. They show what was collected, not how common a usage was.'),
   ];
 }
 

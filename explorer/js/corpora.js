@@ -1,43 +1,50 @@
-// The nine corpora: what each covers, how to cite it, where its files are.
-import { CORPUS_NAMES, CORPUS_ORDER, EPOCHS, db, everything } from './data.js';
-import { copyButton, dot, fmt, h, hideTip, href } from './ui.js';
+// The nine corpora: what each covers, how it was collected, how to cite it, where its files are.
+import { COLLECTED, CORPUS_NAMES, CORPUS_ORDER, EPOCHS, db, everything } from './data.js';
+import { copyButton, dot, examplesLabel, fmt, h, hideTip, href, rove } from './ui.js';
 
 const FILES = 'https://github.com/chpollin/aaif-data/raw/main/data';
+const PARAGRAPH = 380;
 
-export function show(root, query, go) {
+/** The descriptions are one long paragraph in the TEI. They break at the end of a sentence here. */
+function paragraphs(text) {
+  const out = [''];
+  // A full stop after two letters ends a sentence, one after a single letter an abbreviation.
+  for (const sentence of text.split(/(?<=[\p{Ll}\d)”"'’]{2}\.)\s*(?=\p{Lu})/u)) {
+    if (out.at(-1).length > PARAGRAPH) out.push('');
+    out[out.length - 1] += `${out.at(-1) ? ' ' : ''}${sentence}`;
+  }
+  return out;
+}
+
+export function show(root, query) {
   hideTip();
   const total = everything().counts.cells;
-  const max = Math.max(...total.flatMap((r) => [...r]));
-  const rows = CORPUS_ORDER.flatMap((key) => {
-    const corpus = db.corpus.indexOf(key);
-    const meta = db.meta[corpus];
-    const open = query.open === key;
-    const sum = total[corpus].reduce((a, b) => a + b, 0);
-    const row = [
-      h('button', { type: 'button', class: 'row-label', 'aria-expanded': String(open), 'data-key': key, onclick: () => go('corpora', { open: open ? '' : key }) }, CORPUS_NAMES[key]),
-      ...EPOCHS.map((_, c) => h('span', { class: 'cell' }, total[corpus][c] ? dot(total[corpus][c], max, 30) : null)),
-      h('span', { class: 'num' }, fmt(sum)),
-    ];
-    if (open) {
-      const file = (folder, suffix, text) => h('a', { class: 'button', href: `${FILES}/${folder}/o-aaif.${key}${suffix}` }, text);
-      row.push(h('div', { class: 'detail' },
-        h('div', {},
-          h('p', { class: 'reading' }, h('strong', {}, meta.title), ` (${meta.abbreviation}). ${meta.note}`),
-          h('p', { class: 'source' }, `Cite as: ${meta.citation}`)),
-        h('div', { class: 'actions' },
-          h('a', { class: 'button primary', href: href('examples', { corpus: [key] }) }, 'Read the examples'),
-          copyButton('Copy the citation', () => meta.citation),
-          file('tei', '.TEI_SOURCE.xml', 'Download examples, TEI'),
-          file('tei', '.bibl.TEI_SOURCE.xml', 'Download bibliography, TEI'),
-          file('rdf', '.RDF.rdf', 'Download examples, RDF'))));
-    }
-    return row;
-  });
-  const focus = document.activeElement?.dataset?.key;
-  root.replaceChildren(h('div', { class: 'wide' },
-    h('h1', {}, 'Nine corpora and the periods they cover'),
-    h('p', { class: 'lead' }, 'The larger a dot, the more examples were collected. Every corpus had its own research question and uses the shared categories as far as they serve it. Select a name for the description, citation and files.'),
-    h('div', { class: 'timeline corpora', style: { '--cols': EPOCHS.length } },
-      h('span', { class: 'corner' }, 'Period or century'), EPOCHS.map((e) => h('span', { class: 'col' }, e.label)), h('span', { class: 'col num' }, 'Examples'), rows)));
-  if (focus) root.querySelector(`[data-key="${focus}"]`)?.focus();
+  const sum = (key) => total[db.corpus.indexOf(key)].reduce((a, b) => a + b, 0);
+  const key = CORPUS_ORDER.includes(query.open) ? query.open : CORPUS_ORDER[0];
+  const inList = document.activeElement?.closest?.('.lemmas');
+  const links = CORPUS_ORDER.map((k) => h('a', { href: href('corpora', { open: k }), 'aria-current': k === key && 'true' },
+    h('span', { class: 'name' }, CORPUS_NAMES[k]), h('span', { class: 'count' }, fmt(sum(k)))));
+  const list = h('ol', { role: 'list', class: 'lemmas' }, links.map((a) => h('li', {}, a)));
+  rove(list, links, links[CORPUS_ORDER.indexOf(key)]);
+
+  const corpus = db.corpus.indexOf(key);
+  const meta = db.meta[corpus];
+  const max = Math.max(...total[corpus]);
+  const file = (folder, suffix, text) => h('li', {}, h('a', { href: `${FILES}/${folder}/o-aaif.${key}${suffix}` }, text));
+  root.replaceChildren(h('div', { class: 'with-side' },
+    h('aside', { class: 'side', 'aria-label': 'Corpora' }, list),
+    h('div', { class: 'work corpus' },
+      h('div', { class: 'result-head' }, h('h1', {}, CORPUS_NAMES[key]),
+        h('a', { class: 'button primary', href: href('examples', { corpus: [key] }) }, `Read ${examplesLabel(sum(key))}`)),
+      h('p', { class: 'lead' }, `${COLLECTED[key]}.`),
+      h('ol', { role: 'list', class: 'periods', 'aria-label': 'Examples by period' }, EPOCHS.map((e, c) => total[corpus][c] > 0 && h('li', {},
+        h('a', { href: href('examples', { corpus: [key], epoch: [e.key] }), 'aria-label': `${e.name}, ${examplesLabel(total[corpus][c])}` },
+          h('span', { class: 'when' }, e.label), dot(total[corpus][c], max, 30), h('span', { class: 'count' }, fmt(total[corpus][c])))))),
+      h('div', { class: 'columns' },
+        h('div', { class: 'reading' }, h('h2', {}, meta.title), paragraphs(meta.note).map((p) => h('p', {}, p))),
+        h('div', { class: 'aside' },
+          h('h2', {}, 'Cite'), h('p', {}, meta.citation), copyButton('Copy the citation', () => meta.citation),
+          h('h2', {}, 'Files'), h('ul', { role: 'list' },
+            file('tei', '.TEI_SOURCE.xml', 'Examples in TEI'), file('tei', '.bibl.TEI_SOURCE.xml', 'Bibliography in TEI'), file('rdf', '.RDF.rdf', 'Examples in RDF')))))));
+  if (inList) root.querySelector('.lemmas [aria-current]').focus();
 }

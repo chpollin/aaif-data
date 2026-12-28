@@ -37,6 +37,11 @@ def _years(index: dict, _texts: dict) -> None:
         source[3] = 1850
 
 
+def _regions(index: dict, _texts: dict) -> None:
+    for source in index["sources"]:
+        source[4] = "Spain"
+
+
 def _contexts(position: int) -> Callable[[dict, dict], None]:
     def damage(_index: dict, texts: dict) -> None:
         for text in texts["spacdh"]:
@@ -64,6 +69,7 @@ DAMAGES: dict[str, Callable[[dict, dict], None]] = {
     "sources rotated": lambda index, _: _rotate(index["sources"]),
     "meanings rotated": lambda index, _: _rotate(index["meanings"]),
     "years set to 1850": _years,
+    "one region for all": _regions,
     "verbs removed": _each_unit(2, []),
     "prepositions made equal": _each_unit(3, 0),
     "one adverb removed": lambda index, _: index["adverbs"].pop(),

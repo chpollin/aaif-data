@@ -1,9 +1,10 @@
 """Prepare every tagged adverb with its context for the explorer in explorer/.
 
 Data flow: reads corpus and bibliography TEI listed in data/manifest.json and the value
-tables of 04_export.py, writes explorer/data/index.json (one entry per adverb, enough to
-filter and count), explorer/data/text-<corpus>.json (the contexts, loaded after the
-index) and explorer/data/corpora.json. Stage 5 of the script pipeline.
+tables of 04_export.py, writes explorer/data/index.json.gz (one entry per adverb, enough to
+filter and count), explorer/data/text-<corpus>.json.gz (the contexts, loaded after the
+index), explorer/data/text-start.json.gz (the contexts of the first lines of the start view,
+loaded with the index) and explorer/data/corpora.json.gz. Stage 5 of the script pipeline.
 
 Usage:
     uv run 05_explorer.py
@@ -13,12 +14,14 @@ corpora the GAMS search cannot reach are included. A unit is one syntagm with an
 an annotated word outside a syntagm makes its sentence the unit. A context is cut to a
 window around the unit, because whole texts of Pt_APM_DeG and Ro_ADP_aaif are single
 paragraphs. Literal <lb/> remnants become spaces, everything else stays as annotated.
-First names of the speakers of Pt_APM_DeG are left out of the source line. The run fails
+The files are packed, because GAMS serves files without
+compression and the browser can unpack them. First names of the speakers of Pt_APM_DeG are left out of the source line. The run fails
 when the adverbs per corpus differ from docs/data/profiles.json, so no adverb is lost.
 """
 
 from __future__ import annotations
 
+import gzip
 import importlib
 import json
 import re
@@ -46,6 +49,8 @@ WORD_CLASSES = {
     "possessive": "o",
 }
 CODE_LENGTH = 7
+# The start view takes one example of each corpus in turn and shows 60 lines.
+START_PER_CORPUS = 8
 
 # Fr_A_DHAA holds Windows-1252 bytes as control characters, "c\x9cur" for "c\u0153ur".
 CONTROL_CHARACTERS = {
@@ -256,6 +261,18 @@ def _code(segment: list) -> str:
     )
 
 
+def _rank(i: int) -> int:
+    """Shuffled rank of an example, the same function as `rank` in explorer/js/data.js."""
+    r = ((i ^ (i >> 15)) * 2246822507) & 0xFFFFFFFF
+    return ((r ^ (r >> 13)) * 3266489909) & 0xFFFFFFFF
+
+
+def _write(name: str, payload: object) -> None:
+    """Write packed JSON. Without a time stamp the same data give the same bytes."""
+    text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    (OUT / f"{name}.gz").write_bytes(gzip.compress(text.encode("utf-8"), mtime=0))
+
+
 def _corpus_meta(root: etree._Element, profile: dict) -> dict:
     header = root.find(f"{TEI}teiHeader")
     refs = [r for r in header.iter(f"{TEI}ref") if r.get("type") == "citation"]
@@ -280,7 +297,7 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     lemmas, forms, codes, verbs, preps, meanings = (Table() for _ in range(6))
     index: dict = {"corpus": [], "sources": [], "units": [], "adverbs": []}
-    corpora, errors = [], []
+    corpora, start, errors = [], [], []
     for number, profile in enumerate(profiles["corpora"]):
         name = profile["key"]
         base = ROOT / "data" / "tei" / f"o-aaif.{name}"
@@ -288,6 +305,7 @@ def main() -> int:
         sources = _sources(Path(f"{base}.bibl.TEI_SOURCE.xml"), name)
         source_ids: dict[str, int] = {}
         texts, source, adverbs = [], "", 0
+        first_unit, first_adverb = len(index["units"]), len(index["adverbs"])
         for node in root.find(f"{TEI}text").iter(f"{TEI}ab", f"{TEI}p"):
             if node.tag == f"{TEI}ab":
                 if node.get("type") != "bibliography":
@@ -326,14 +344,14 @@ def main() -> int:
                                 codes.id(_code(segment)),
                             ]
                         )
+        ranked = sorted(range(first_adverb, len(index["adverbs"])), key=_rank)
+        for i in ranked[:START_PER_CORPUS]:
+            unit = index["adverbs"][i][0]
+            start.append([unit, texts[unit - first_unit]])
         expected = sum(profile["counts"]["structure"]["all"].values())
         if adverbs != expected:
             errors.append(f"{name}: {adverbs} adverbs, profiles.json has {expected}")
-        (OUT / f"text-{name}.json").write_text(
-            json.dumps(texts, ensure_ascii=False, separators=(",", ":")),
-            encoding="utf-8",
-            newline="\n",
-        )
+        _write(f"text-{name}.json", texts)
         corpora.append(_corpus_meta(root, profile))
         print(f"OK {profile['abbreviation']}, {len(texts)} contexts, {adverbs} adverbs")
     index["corpus"] = [c["key"] for c in corpora]
@@ -352,13 +370,10 @@ def main() -> int:
     ]
     for file, payload in {
         "index.json": index,
+        "text-start.json": start,
         "corpora.json": {"corpora": corpora, "categories": model},
     }.items():
-        (OUT / file).write_text(
-            json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
-            encoding="utf-8",
-            newline="\n",
-        )
+        _write(file, payload)
     for error in errors:
         print(f"FEHLER {error}")
     print(f"OK explorer/data, {len(corpora)} corpora, {len(errors)} errors")
