@@ -1,5 +1,5 @@
 // The annotation categories, explained on one fully glossed example and on real examples per value.
-import { LANGUAGES, db, everything, onTexts, valueLabel, plainText } from './data.js';
+import { LANGUAGES, SHORT_NAMES, db, everything, onTexts, valueLabel, plainText } from './data.js';
 import { fmt, glossed, h, hideTip, href, phrase } from './ui.js';
 
 const SECTIONS = [
@@ -13,6 +13,35 @@ const FLAGS = [
 ];
 // The example that data.md and the TEI documentation use, from Calila e Dimna.
 const LEAD = { corpus: 'spapsh3', lemma: 'quedo' };
+
+// Condensed from the annotation model (Gerhalter 2021), sections 2.1 to 2.3.
+const MEANINGS = {
+  'target.v': 'How the action happens',
+  'target.s': 'The action and the one who acts',
+  'target.o': 'The action and its object, sometimes agreeing with the object',
+  'target.S': 'The whole statement, including discourse markers',
+  'target.A': 'Another adverb',
+  'target.a': 'An adjective or participle',
+  'target.n': 'A noun, numeral or phrase without the verb',
+  'target.O': 'None of the above',
+  'semantic.m': 'The way something happens',
+  'semantic.q': 'An amount or a degree',
+  'semantic.t': 'A circumstance of time',
+  'semantic.l': 'A place or a direction',
+  'semantic.d': 'The attitude of the speaker or the organisation of the talk',
+  'semantic.s': 'Focus on one part, as with only, just or especially',
+  'semantic.u': 'None of the above',
+  'structure.a': 'An adjective used as an adverb without a suffix',
+  'structure.n': 'A noun in adverbial use',
+  'structure.O': 'None of the above',
+  'inflection.u': 'The basic form, identical with the masculine singular',
+  'inflection.a': 'French only, the ending is heard',
+  'inflection.i': 'French only, the ending is only written',
+  'pp.p': 'Part of a fixed phrase that begins with a preposition',
+  'modified.m': 'Another adverb intensifies or limits it',
+  'coordinated.c': 'Joined with a second adverb of the same function',
+  'reduplicated.r': 'The same adverb said twice',
+};
 
 // Chosen by hand where the example nearest in length explains the value poorly.
 const CHOSEN = {
@@ -64,15 +93,15 @@ export function show(root, query, go) {
   const recent = [];
   const valueRow = (key, value, label) => {
     const i = exampleFor(key, value, recent);
-    const language = LANGUAGES[db.corpus[db.corpusOf[i]]];
-    recent.push(language);
+    const corpus = db.corpus[db.corpusOf[i]];
+    recent.push(LANGUAGES[corpus]);
     if (recent.length > 2) recent.shift();
     return h('tr', {},
-      h('th', { scope: 'row' }, h('a', { href: href('examples', { [key]: [value] }) }, label)),
-      h('td', {}, phrase(i)), h('td', { class: 'lang' }, language), h('td', { class: 'num' }, fmt(counts[key][value])));
+      h('th', { scope: 'row' }, h('a', { href: href('examples', { [key]: [value] }) }, label), MEANINGS[`${key}.${value}`] && h('small', {}, MEANINGS[`${key}.${value}`])),
+      h('td', {}, phrase(i)), h('td', { class: 'lang' }, SHORT_NAMES[corpus]), h('td', { class: 'num' }, fmt(counts[key][value])));
   };
   const table = (rows) => h('table', { class: 'values' },
-    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Value'), h('th', { scope: 'col' }, 'For example'), h('th', { scope: 'col' }, 'Language'), h('th', { scope: 'col', class: 'num' }, 'Examples'))),
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Value'), h('th', { scope: 'col' }, 'For example'), h('th', { scope: 'col' }, 'Corpus'), h('th', { scope: 'col', class: 'num' }, 'Examples'))),
     h('tbody', {}, rows));
 
   root.replaceChildren(h('div', { class: 'wide narrow' },

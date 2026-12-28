@@ -26,7 +26,7 @@ related: [specification.md, data.md, annotation-model.md, journal.md]
 |---|---|---|
 | Examples | Which annotated examples show this construction, and where were they collected? | Fields for verb, preposition, adverb and text, corpora by period, lines aligned at the adverb |
 | Adverbs | With which verbs has this adverb been recorded, since when and in which meaning? | Verb by century, with the French meaning of the dictionary or an example |
-| Compare corpora | How do the corpora distribute over one category? | Table of shares per corpus |
+| Compare | How do the corpora distribute over one category? | Table of shares per corpus |
 | Corpora | What does each corpus cover, how is it cited and where are its files? | Corpora by period, with description on selection |
 | Annotation | What do the categories mean? | One example in full annotation, then one real example per value |
 
@@ -37,15 +37,28 @@ Every number leads to the examples it counts. Every filter shows the count that 
 - Dark green marks what can be selected or is selected. Four further colours stand for word classes and keep their meaning in every view, red for the adverb, blue for the verb, purple for preposition, article and possessive, ochre for the subject. Each colour stands with a word that names the class.
 - The dots show the size of the collection per corpus and period. Pale discs are the whole collection, dark discs the current selection. The caption says that this is the make-up of the corpora, because the corpora were not sampled for frequency.
 - The start order takes one example from each corpus in turn, so that the first screen shows every language.
+- The head of the list stays in view while scrolling and then says in words what is selected. A filter value that does not occur under the other filters is hidden.
+- Going back restores the opened example and its place. Every example has an address made of its corpus and the number of its adverb there, which the export lists as well. The address holds as long as the archived TEI of the corpus does not change.
+- On a phone one button switches between the examples and all fields, dots and filters. The name of each corpus stands above its dots there, so that all periods fit the width.
+- Every example line names its corpus, because one language can come from up to three corpora.
+- The Annotation view explains each value in one line, condensed from the annotation model.
+- The Compare view says that some corpora collected only adverbs that go with a verb, because their shares cannot be read as findings on the language.
+- Broken characters of Fr_A_DHAA appear repaired ([data.md](data.md#known-properties)), and a search for `coeur` also finds `cœur`.
 - An opened example replaces its line with the full context and an interlinear annotation in words. The codes of the TEI do not appear.
 - A range of years counts at its first year. Sources without a year form their own column.
 - An example with two verbs counts for both, in the search and in the profile of an adverb.
+- A verb with several dictionary meanings shows the most frequent one and says how many meanings there are and how many examples this one covers.
+- "None found" stands in the Compare view where a corpus has no declared values, so that an absent value cannot be read as a finding.
 - "Not recorded" marks a category that a corpus does not annotate, "not coded" a value outside the declaration in its header, "Unclear code" a character without meaning in the manual.
 - The interviews of the Brazilian corpus are cited by the details the bibliography gives on the speaker, such as sex and age. First names from the bibliography are left out of the source line.
 
 ## Measured limits
 
-The density check of the repository `pruefansicht` passes for Corpora. It reports more text elements than allowed for Examples, Adverbs and Compare corpora, more controls and words for Examples and more text styles for Examples and Annotation. The excess consists of the example lines, the table cells, the filter values and the word-class colours. Whether these limits suit a concordance is a decision of the operator.
+The density check of the repository `pruefansicht` passes for Corpora. It reports more text elements than allowed for Examples, Adverbs and Compare, more controls and words for Examples and more text styles for Examples and Annotation. The excess consists of the example lines, the table cells, the filter values and the word-class colours. Whether these limits suit a concordance is a decision of the operator.
+
+## Checks
+
+`06_check_explorer.py` reads the TEI a second time with its own traversal and compares adverbs, lemmas, codes and texts with the generated data. `tests/explorer_ui.cjs` drives the interface in Chromium, Firefox or WebKit and compares every filter count, profile count and share with the examples it leads to. It also covers keyboard use, going back, export, example links, three screen widths, the accessibility rules of axe-core and requests to other servers.
 
 ## Operator feedback
 
@@ -53,3 +66,4 @@ The density check of the repository `pruefansicht` passes for Corpora. It report
 |---|---|---|---|
 | 2026-12-28 | "eine deutlich optimeir udn frotnens machen udn es auch alels als statische webseite umsetzen [...] mti deutlich bessern udn aweseom UI design das wirklich die abreite utnersüttz!" | none | in review |
 | 2026-12-28 | "defineire wirklich das perfekte udn exzuellnte aswesem ui das wirklich produktig ist! udn das will ich fertig sehen! visuell reicht aber!" | none | in review |
+| 2026-12-28 | "test ud alels durch! es soll exzcellent udn aweseom seiN!" | none | in review |

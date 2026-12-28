@@ -6,7 +6,7 @@ project:
 status: draft
 language: en
 created: 2026-09-24
-updated: 2026-09-24
+updated: 2026-12-28
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
@@ -132,6 +132,7 @@ These properties were found by `02_analyze.py`, traced to their passages and, wh
 
 - The RDF uses names of the `aaif:` namespace that the ontology does not declare, the ontology declares related names for the same concepts ([annotation-model.md](annotation-model.md)). The search form of the website uses the names of the RDF.
 - The headers of Fr_A_DHAA, Ro_ADP_aaif and Sp_AP_SH3 name their CMDI context with `ref[@type='context']`, the others with `ref[@type='corpus']`. The RDF of these three corpora therefore lacks the link from the corpus object to its context. The database search of the website always restricts by corpus and joins on that link, so the core of its query returns nothing for Fr_A_DHAA, Ro_ADP_aaif and Sp_AP_SH3 on the live triple store. These three corpora cannot be found through the search interface, only read as full text.
+- Fr_A_DHAA holds characters of the Windows-1252 encoding as control characters, mostly U+009C in place of `œ` (`c\x9cur` for `cœur`), in single cases U+008C for `Œ` and U+0092 for the apostrophe. A full-text search for `cœur` misses these passages. Its bibliography is affected in single titles. Fr_A_Web contains single invisible direction marks (U+200E). Found by a character scan of all TEI files on 2026-12-28.
 - Lemma IRIs carry no language, so lemmas of equal spelling in different languages share one node, for example Spanish and Portuguese `alto`. The project publications define a lemma as a normalised form within one language and describe cross-language lemma search only for identically spelled prepositions such as `de`, so the shared node is a side effect of the IRI pattern. The search matches lemma text and is not affected. Lemmas with spaces give invalid IRIs, among them multi-word verb lemmas in Ro_ADP_aaif and trailing spaces in Fr_A_DHAA. One Romanian lemma contains a remnant of the Word bracket notation.
 - In the Fr_A_Web bibliography some `xml:id` values carry trailing URLs, dates or text, so they are not valid XML names and do not match the references in the corpus. Lt_P_aaif contains two undefined references to Latin works (`Cic.Catil.`, `Suet.Galba.`).
 - The attribution target verb and subject, a distinct and searchable value according to the annotation model and the manual, is written to the RDF as `aaif:Verb`. The search form offers `aaif:VerbSubject`, which neither the archived RDF nor the live triple store contains, so a search for it finds nothing, and a search for the target verb also returns every verb-and-subject case, in all corpora ([annotation-model.md](annotation-model.md#unresolved-phenomena)).

@@ -8,13 +8,21 @@ import * as corpora from './corpora.js';
 import * as model from './model.js';
 
 const VIEWS = { examples, adverbs, compare, corpora, model };
-const TITLES = { examples: 'Examples', adverbs: 'Adverbs', compare: 'Compare corpora', corpora: 'Corpora', model: 'Annotation' };
+const TITLES = { examples: 'Examples', adverbs: 'Adverbs', compare: 'Compare', corpora: 'Corpora', model: 'Annotation' };
 const main = document.getElementById('main');
 let current;
 
-function go(view, query) {
+// Every history entry keeps its place, so going back returns to the line one came from.
+const places = new Map();
+let entry = null;
+history.scrollRestoration = 'manual';
+const keepPlace = () => { if (entry) places.set(entry, { y: scrollY, ...VIEWS[current]?.place?.() }); };
+
+function go(view, query, { replace = false } = {}) {
   const next = href(view, query);
-  if (next !== location.hash) location.hash = next;
+  if (next === location.hash) return;
+  keepPlace();
+  if (replace) location.replace(next); else location.hash = next;
 }
 
 function render() {
@@ -24,15 +32,23 @@ function render() {
   if (CATEGORY_KEYS.includes(category)) { view = 'compare'; query = { category, scope }; }
   if (view === 'main') return;
   if (!(view in VIEWS)) view = 'examples';
-  VIEWS[view].show(main, query, go);
+  const kept = places.get(history.state?.entry);
+  entry = history.state?.entry ?? crypto.randomUUID?.() ?? String(Math.random());
+  history.replaceState({ entry }, '');
+  VIEWS[view].show(main, query, go, kept);
   document.title = `${TITLES[view]} | Adjective-Adverb Interfaces in Romance`;
   document.body.dataset.view = view;
   for (const link of document.querySelectorAll('.site-head nav a')) {
     if (link.hash === `#${view}`) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   }
-  if (current && current !== view) scrollTo(0, 0);
+  if (kept) scrollTo(0, kept.y);
+  else if (current && current !== view) scrollTo(0, 0);
   current = view;
 }
+
+// A link leaves the page without go(), so its click is the last moment to keep the place.
+document.addEventListener('click', (event) => { if (event.target.closest('a[href^="#"]')) keepPlace(); }, true);
+addEventListener('scroll', () => { if (entry && places.has(entry)) places.get(entry).y = scrollY; }, { passive: true });
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== '/' || event.target.closest('input, select, textarea')) return;

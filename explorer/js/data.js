@@ -3,15 +3,17 @@
 /** Reader-facing names. The abbreviations of the database stay in the corpora view and the export. */
 export const CORPUS_NAMES = {
   ltpaaif: 'Latin',
-  fradhaa: 'French, historical dictionary',
-  fraweb: 'French, web',
+  fradhaa: 'French historical dictionary',
+  fraweb: 'French web',
   itaaaif: 'Southern Italian',
-  spapsh3: 'Spanish, Sintaxis histórica',
-  spacdh: 'Spanish, CDH',
-  spapcordiam: 'American Spanish, CORDIAM',
+  spapsh3: 'Spanish Sintaxis histórica',
+  spacdh: 'Spanish CDH',
+  spapcordiam: 'American Spanish CORDIAM',
   ptapmdeg: 'Brazilian Portuguese',
   roadpaaif: 'Old Romanian',
 };
+/** Names short enough for the margin of an example line. */
+export const SHORT_NAMES = { ...CORPUS_NAMES, fradhaa: 'French dictionary', spapsh3: 'Spanish Sintaxis', spapcordiam: 'Spanish CORDIAM' };
 export const CORPUS_ORDER = Object.keys(CORPUS_NAMES);
 export const LANGUAGES = {
   ltpaaif: 'Latin', fradhaa: 'French', fraweb: 'French', itaaaif: 'Italian', spapsh3: 'Spanish',
@@ -47,6 +49,12 @@ export function fold(text) {
     out += c < '\u0080' ? c.toLowerCase() : c.normalize('NFD')[0].toLowerCase()[0];
   }
   return out;
+}
+
+/** A search for "coeur" also finds the spelling with the ligature. */
+export function spellings(text) {
+  const plain = fold(text);
+  return [...new Set([plain, plain.replaceAll('oe', 'œ').replaceAll('ae', 'æ'), plain.replaceAll('œ', 'oe').replaceAll('æ', 'ae')])];
 }
 
 export const db = { ready: false, textsReady: false };
@@ -120,9 +128,22 @@ function foldedText(unit) {
   return (db.folded[unit] ??= db.texts[unit] ? fold(plainText(unit)) : undefined) ?? '';
 }
 
+/**
+ * Address of one example: its corpus and the number of its adverb there in the order of the TEI.
+ * It stays valid as long as the archived TEI of that corpus does not change.
+ */
+export const exampleId = (i) => `${db.corpus[db.corpusOf[i]]}-${i - db.corpusOf.indexOf(db.corpusOf[i]) + 1}`;
+
+function byExampleId(id) {
+  const [key, number] = id.split('-');
+  const corpus = db.corpus.indexOf(key);
+  const i = db.corpusOf.indexOf(corpus) + Number(number) - 1;
+  return corpus >= 0 && db.corpusOf[i] === corpus ? i : -1;
+}
+
 export const CATEGORY_KEYS = ['target', 'semantic', 'structure', 'inflection', 'pp', 'modified', 'coordinated', 'reduplicated'];
 export const LIST_KEYS = ['corpus', 'epoch', ...CATEGORY_KEYS];
-export const WORD_KEYS = ['adverb', 'verb', 'prep', 'text', 'form'];
+export const WORD_KEYS = ['adverb', 'verb', 'prep', 'text', 'form', 'example'];
 
 /**
  * Filters all adverbs in one pass. A record that fails exactly one group still counts for that group,
@@ -145,7 +166,8 @@ export function run(query) {
   if (query.verb) { const id = db.ids.verbs.get(query.verb) ?? -1; add('verb', (i) => db.units[db.unitOf[i]][2].includes(id)); }
   if (query.prep) { const id = db.ids.preps.get(query.prep) ?? -1; add('prep', (i) => db.units[db.unitOf[i]][3] === id); }
   if (query.form) { const id = db.forms.indexOf(query.form); add('form', (i) => db.formOf[i] === id); }
-  if (query.text) { const needle = fold(query.text); add('text', (i) => foldedText(db.unitOf[i]).includes(needle)); }
+  if (query.example) { const id = byExampleId(query.example); add('example', (i) => i === id); }
+  if (query.text) { const needles = spellings(query.text); add('text', (i) => { const text = foldedText(db.unitOf[i]); return needles.some((n) => text.includes(n)); }); }
 
   const hits = [];
   const counts = {
@@ -223,7 +245,7 @@ const neighbour = (i, before) => {
 };
 
 export const ORDERS = {
-  mixed: 'Corpora alternating',
+  mixed: 'Mixed',
   year: 'Oldest first',
   adverb: 'Adverb',
   verb: 'Verb',

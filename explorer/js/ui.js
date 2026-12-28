@@ -1,5 +1,5 @@
 // Small shared building blocks: elements, links, the dot timeline, one example with its gloss.
-import { CORPUS_NAMES, EPOCHS, db, fold, gloss, plainText, source, yearLabel, LIST_KEYS, WORD_KEYS } from './data.js';
+import { CORPUS_NAMES, EPOCHS, db, fold, spellings, gloss, plainText, source, yearLabel, LIST_KEYS, WORD_KEYS } from './data.js';
 
 const number = new Intl.NumberFormat('en');
 export const fmt = (n) => number.format(n);
@@ -34,8 +34,8 @@ export function href(view, query = {}) {
   return `#${view}${text ? `?${text}` : ''}`;
 }
 
-export function readHash() {
-  const [view, search = ''] = location.hash.slice(1).split('?');
+export function readHash(hash = location.hash) {
+  const [view, search = ''] = hash.slice(1).split('?');
   const params = new URLSearchParams(search);
   const query = {};
   for (const [key, value] of params) query[key] = LIST_KEYS.includes(key) ? value.split(',').filter(Boolean) : value;
@@ -68,7 +68,7 @@ export const hideTip = () => { document.getElementById('tip').hidden = true; };
 
 /** One dot. Its area is proportional to the count, `ghost` is the total behind a selection. */
 export function dot(count, max, size, ghost = 0) {
-  const diameter = (n) => (n ? Math.max(3, Math.sqrt(n / max) * size) : 0);
+  const diameter = (n) => (n ? Math.max(4, Math.sqrt(n / max) * size) : 0);
   return h('span', { class: 'dot', 'aria-hidden': 'true' },
     ghost > count ? h('i', { class: 'ghost', style: { '--d': `${diameter(ghost).toFixed(1)}px` } }) : null,
     count ? h('i', { style: { '--d': `${diameter(count).toFixed(1)}px` } }) : null);
@@ -78,7 +78,8 @@ export function dot(count, max, size, ghost = 0) {
 export function marked(text, needle) {
   if (!needle) return [text];
   const folded = fold(text);
-  const search = fold(needle);
+  const search = spellings(needle).find((n) => folded.includes(n));
+  if (!search) return [text];
   const out = [];
   let from = 0;
   for (let at = folded.indexOf(search); at >= 0; at = folded.indexOf(search, from)) {

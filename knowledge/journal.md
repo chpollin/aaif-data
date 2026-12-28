@@ -29,6 +29,10 @@ This journal is the curated backward-looking provenance index of the archive. Cu
 
 ## Entries
 
+### 2026-12-28 korrigiert search interface after a full test
+
+Source. The operator's request to test everything. Target. `explorer/`, `06_check_explorer.py`, `tests/explorer_ui.cjs`, [design.md](design.md), [testing.md](testing.md) and [data.md](data.md#known-properties). Result. A second, independent reading of the TEI found every adverb, code and text of the interface in the archive, and it reported three deliberately damaged data files. The browser test passed in Chromium, Firefox and WebKit and in Chromium also under a subpath as on GitHub Pages. The character scan found broken ligatures in Fr_A_DHAA, which the interface repairs for display. Two further readers who saw only screenshots understood every view. Their findings on missing cautions in Compare and Adverbs, undefined values, unnamed corpora in the example lines and several dictionary meanings of one verb were corrected. No reader has seen the corrections that followed the last reading.
+
 ### 2026-12-28 integriert search interface as a variant beside the profile view
 
 Source. The operator's request for a static frontend that supports the research work. Target. `05_explorer.py`, `explorer/` and [design.md](design.md). Result. Five views search and compare all annotated examples in the browser, built from the TEI, so that the three corpora missing from the GAMS search and the target verb and subject can be found. The number of adverbs per corpus equals `docs/data/profiles.json` for all nine corpora. Filter counts, profile counts and the number of examples they lead to agreed in every case tested, by pointer and keyboard. A first reader who saw only screenshots understood the purpose of every view. Their findings on contradictory wording, the missing legend for pale and dark dots and the double use of "meaning" were corrected, and no second reader has checked the corrections.

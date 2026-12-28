@@ -12,11 +12,11 @@ template:
   url: https://dhcraft.org/Promptotyping/promptotyping-document/testing
 status: draft
 created: 2026-09-24
-updated: 2026-09-24
+updated: 2026-12-28
 language: en
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
-related: [specification.md, data.md]
+related: [specification.md, data.md, design.md]
 ---
 
 # Testing
@@ -44,6 +44,7 @@ The checks establish that the archive is a faithful copy of GAMS and describe ho
 | Word nodes | RDF nodes per class equal TEI `w` per type | Words outside a syntagm missing in Lt_P_aaif and Sp_AP_Cordiam ([annotation-model.md](annotation-model.md#unresolved-phenomena)) |
 | Corpus link | The corpus object is linked to its context | Missing in Fr_A_DHAA, Ro_ADP_aaif and Sp_AP_SH3 |
 | Profile counts | `04_export.py` counts every tagged adverb of the TEI and recognises every value the headers declare | Holds, the adverb totals equal the TEI `w` counts, and the run fails on an unrecognised declaration |
+| Search interface | `explorer/data/` holds every tagged adverb with lemma, code and the text around it as in the TEI | Holds for all corpora on 2026-12-28, apart from the repaired characters named in [data.md](data.md#known-properties) (`06_check_explorer.py`) |
 | Source targets | Every `aaif:source` target is a record in the bibliography RDF | Fails where the bibliography references fail |
 | Ontology coverage | Every `aaif:` term of the RDF is declared | Fails in every corpus ([annotation-model.md](annotation-model.md)) |
 | Lemma IRIs | Lemma IRIs are valid and language-specific | Neither holds ([data.md](data.md#known-properties)) |

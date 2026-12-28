@@ -47,6 +47,13 @@ WORD_CLASSES = {
 }
 CODE_LENGTH = 7
 
+# Fr_A_DHAA holds Windows-1252 bytes as control characters, "c\x9cur" for "c\u0153ur".
+CONTROL_CHARACTERS = {
+    0x8C: "\u0152",
+    0x9C: "\u0153",
+    0x92: "\u2019",
+    0x200E: None,
+}
 # The header of this corpus has no citation, this is the one of the GAMS home page.
 CITATIONS = {
     "fradhaa": "Hummel, M. et al. (2019a). Corpus French Dictionnaire historique de "
@@ -71,7 +78,10 @@ class Table:
 
 
 def _clean(text: str) -> str:
-    return re.sub(r"\s+", " ", text.replace("<lb/>", " "))
+    """Normalise white space and repair characters for display, never in `data/`."""
+    text = text.replace("<lb/>", " ").translate(CONTROL_CHARACTERS)
+    # One title carries the ligature twice, once broken and once repaired.
+    return re.sub(r"\s+", " ", text.replace("\u0152\u0152", "\u0152"))
 
 
 def _text(node: etree._Element | None) -> str:

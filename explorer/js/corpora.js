@@ -27,9 +27,9 @@ export function show(root, query, go) {
         h('div', { class: 'actions' },
           h('a', { class: 'button primary', href: href('examples', { corpus: [key] }) }, 'Read the examples'),
           copyButton('Copy the citation', () => meta.citation),
-          file('tei', '.TEI_SOURCE.xml', 'Download TEI'),
-          file('tei', '.bibl.TEI_SOURCE.xml', 'Download the sources, TEI'),
-          file('rdf', '.RDF.rdf', 'Download RDF'))));
+          file('tei', '.TEI_SOURCE.xml', 'Download examples, TEI'),
+          file('tei', '.bibl.TEI_SOURCE.xml', 'Download bibliography, TEI'),
+          file('rdf', '.RDF.rdf', 'Download examples, RDF'))));
     }
     return row;
   });

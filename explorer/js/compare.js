@@ -43,7 +43,7 @@ export function show(root, query, go) {
         if (!n) {
           // A value the corpus never set out to record is a gap in the collection and no finding.
           const skipped = Array.isArray(declared) && !v.startsWith('_') && !declared.includes(v) && c.total;
-          return h('td', { class: 'zero' }, skipped ? 'not coded' : c.total ? '0' : '');
+          return h('td', { class: 'zero' }, !c.total ? '' : skipped || c._none === c.total ? 'not coded' : declared || v.startsWith('_') ? '0' : 'none found');
         }
         const share = percent(n, c.total);
         const q = { corpus: [key], [category]: [v] };
@@ -58,7 +58,7 @@ export function show(root, query, go) {
     h('aside', { class: 'side', 'aria-label': 'Comparison settings' }, radio('category', LABELS, category), radio('scope', SCOPES, scope)),
     h('div', { class: 'work' },
       h('h1', {}, `${category === 'target' ? 'What the adverb modifies' : LABELS[category]}, by corpus`),
-      h('p', { class: 'lead' }, 'Each row shows shares of the adverbs in one corpus, and “not coded” marks a value that corpus did not set out to record. The French historical dictionary does not state which values it looked for, so its zeros may be gaps.'),
+      h('p', { class: 'lead' }, 'Each row shows the shares within one corpus. The French corpora and Spanish CDH collected adverbs that go with a verb, and the corpora cover different centuries, so differences between rows partly reflect the collection. “Not coded” marks a value the corpus did not set out to record. “None found” may also be a gap.'),
       h('div', { class: 'scroll' }, table))));
   if (focus) root.querySelector(`.choices input[value="${focus}"]`)?.focus();
 }
