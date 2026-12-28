@@ -22,7 +22,7 @@ export const LANGUAGES = {
 
 // Latin sources carry a period instead of a year (-3 to -1), all others a year.
 const PERIODS = ['Early', 'Classical', 'Imperial'];
-const FIRST_CENTURY = 11;
+const FIRST_CENTURY = 10;
 const LAST_CENTURY = 21;
 export const EPOCHS = [
   ...PERIODS.map((label, i) => ({ key: `p${i}`, label, name: `${label} Latin` })),

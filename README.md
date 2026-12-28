@@ -14,6 +14,7 @@ Archive copy of the data of the Open Access Database "Adjective-Adverb Interface
 | `data/objects.json` | Inventory of every GAMS object of the database |
 | `knowledge/` | Documentation of data, annotation model, decisions and checks, starting at [knowledge/INDEX.md](knowledge/INDEX.md) |
 | `01_fetch.py`, `02_analyze.py`, `03_verify.py` | Retrieval, analysis and checksum verification |
+| `05_explorer.py`, `06_check_explorer.py`, `explorer/`, `tests/` | Search interface over all annotated examples, run locally and not yet published |
 | `04_export.py`, `docs/` | Counts of the annotation categories per corpus and the profile view served at https://chpollin.github.io/aaif-data/ |
 
 File names follow the pattern `<PID>.<datastream id>.<extension>` with `:` in the PID replaced by `-`.
@@ -32,6 +33,10 @@ The TEI is the normative form of the data. The RDF was generated from it and car
 
 https://chpollin.github.io/aaif-data/ shows for each annotation category how the tagged adverbs of the nine corpora distribute over its values, for all adverbs or only those inside or outside a prepositional phrase. The counts come from the TEI and mark values that a corpus header does not declare.
 
+## What the data support
+
+The database is a collection of annotated attestations and was not sampled for frequency. It is suited to finding, reading and citing constructions, but does not show whether a usage became more frequent or is more common in one language than in another. [knowledge/data.md](knowledge/data.md#what-the-data-support) gives the reasons.
+
 ## Usage
 
 The scripts need [uv](https://docs.astral.sh/uv/).
@@ -41,6 +46,8 @@ uv run 03_verify.py           # check every file against the manifest, offline
 uv run 02_analyze.py          # analyse TEI, RDF and ontology, report in reports/analysis.json
 uv run 01_fetch.py            # fetch missing datastreams from GAMS, --force fetches everything again
 uv run 04_export.py           # recount the categories for the profile view
+uv run 05_explorer.py         # prepare the data of the search interface
+python -m http.server -d explorer # open it at http://localhost:8000
 ```
 
 ## Publications

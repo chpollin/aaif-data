@@ -25,9 +25,20 @@ This journal is the curated backward-looking provenance index of the archive. Cu
 
 ## Open
 
+- Requirements 6 to 9 in [specification.md](specification.md#search-interface) are a proposal and wait for the operator.
+- The assessment in [data.md](data.md#what-the-data-support) has not been read by the linguists of the Department of Romance Studies.
 - Decision of the operator on the interface in `explorer/`, described in [design.md](design.md). Publishing it would put the example texts on GitHub Pages in prepared form, which goes beyond the aggregated counts of [ADR-9](specification.md#adr-9-derived-counts-and-a-profile-view-on-github-pages), and would require `explorer/data/` to be versioned or built by a GitHub Action.
 
 ## Entries
+
+### 2026-12-28 Curation of the knowledge base against data and code
+
+- Trigger: the operator asked for the knowledge documents to be curated and the project to be closed cleanly, and agreed with an assessment of the data ("ich stimme dir bei allem zu").
+- Found: the documents described three or four scripts and no search interface. The design document promised the full context, while most contexts of Pt_APM_DeG and Ro_ADP_aaif are cut to a window. Twelve examples dated to the year 1000 were shown without a date. Fr_A_DHAA did not pass through the stylesheet that completes header and word counts.
+- Decided: [data.md](data.md#what-the-data-support) and [project.md](project.md#value) hold the assessment that the database is a collection of attestations for finding and reading examples and does not show frequencies. The operator shares it, a judgement of the linguists is not recorded.
+- Corrected: [project.md](project.md), [data.md](data.md), [design.md](design.md), [testing.md](testing.md), `README.md` and `CLAUDE.md`. The interface has a column for the 10th century. The added column first shifted the overview of the start page while all tests passed, so the browser test now compares the position of every dot with the name of its period. It fails on the shifted layout.
+- Changed: requirements 6 to 9 and [ADR-10](specification.md#adr-10-search-interface-from-the-tei-as-an-unpublished-variant) are new, the requirements as a proposal.
+- Evidence: `03_verify.py`, `02_analyze.py`, `04_export.py` and `06_check_explorer.py` ran without errors and `docs/` stayed unchanged. The browser test passed in Chromium, Firefox and WebKit. All internal links and anchors resolve.
 
 ### 2026-12-28 korrigiert search interface after a full test
 

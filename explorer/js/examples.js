@@ -305,7 +305,7 @@ function matrixFigure(toggle, change) {
     board[y][x].focus();
   };
   const node = h('figure', { class: 'matrix' },
-    h('div', { class: 'grid', role: 'group', 'aria-label': 'Examples by corpus and period, arrow keys move', onkeydown: move },
+    h('div', { class: 'grid', style: { '--after-latin': EPOCHS.length - 3 }, role: 'group', 'aria-label': 'Examples by corpus and period, arrow keys move', onkeydown: move },
       h('span', { class: 'corner' }, 'Period or century'), columns, rows.flatMap((r) => [r.label, ...r.row])),
     caption);
   return {

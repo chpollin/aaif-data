@@ -21,7 +21,7 @@ related: [specification.md, data.md, design.md]
 
 # Testing
 
-The checks establish that the archive is a faithful copy of GAMS and describe how far TEI, RDF and ontology agree with each other. Faithfulness is checked through checksums, agreement through `02_analyze.py`, which reads every corpus and reports each deviation as a warning without changing any file.
+The checks establish that the archive is a faithful copy of GAMS and describe how far TEI, RDF and ontology agree with each other. Faithfulness is checked through checksums, agreement through `02_analyze.py`, which reads every corpus and reports each deviation as a warning without changing any file. Two further checks cover the search interface in `explorer/`, one for its data and one for its behaviour in the browser.
 
 ## Test strategy
 
@@ -60,11 +60,14 @@ The checks establish that the archive is a faithful copy of GAMS and describe ho
 - Which transformation produced the RDF? `local-test-build/tordf_check.py` in `ZIMLAB/aaif` runs `aaif-TORDF.xsl` with SaxonC on the archived TEI and compares the result with the archived RDF as sets of triples, entry numbers by rank. Automatic, on demand.
 - Are the findings true? The findings in [data.md](data.md#known-properties) were checked against examples in the TEI and RDF before they entered it. The missing word nodes of Lt_P_aaif and Sp_AP_Cordiam were traced to the passages behind them. Contextual.
 
+- Does the search interface show what the TEI holds? `06_check_explorer.py` reads the TEI with a traversal of its own and compares adverbs, lemmas, codes and texts. On 2026-12-28 it reported a changed word, a changed code and a removed adverb in damaged copies of the data. Automatic, runs offline.
+- Does the interface keep what its numbers promise? `tests/explorer_ui.cjs` compares filter counts, profile counts and shares with the examples they lead to. It takes all category values and the most frequent words under six selections, six adverb profiles and every category of the comparison. It also covers keyboard use, going back, export, example links, page width, the rules of axe-core and requests to other servers. It passed on 2026-12-28 in Chromium, Firefox and WebKit. Automatic, needs Playwright, axe-core and a local server.
+
 ## What is deliberately not checked
 
 - Validation against the RelaxNG schema. The archive documents the data as delivered, and schema conformance is a question for the data owners.
 - The linguistic correctness of the annotation. It is the domain of the annotators and cannot be decided mechanically.
-- The search interface in a browser. Its query was checked on the triple store, the rendering of results belongs to the presentation layer in `ZIMLAB/aaif`.
+- The search page of the website in a browser. Its query was checked on the triple store, the rendering of results belongs to the presentation layer in `ZIMLAB/aaif`.
 - Paragraphs without syntagm. The annotation manual allows them, so the analysis reports their number without a warning.
 
 ## How to run
@@ -74,6 +77,9 @@ uv sync
 uv run 01_fetch.py            # retrieval, --force fetches everything again
 uv run 02_analyze.py          # analysis, report in reports/analysis.json
 uv run 03_verify.py           # checksums of the working copy against the manifest
+uv run 05_explorer.py         # data of the search interface
+uv run 06_check_explorer.py   # that data against the TEI
+node tests/explorer_ui.cjs chromium http://127.0.0.1:8000/ # interface, served from explorer/
 ```
 
 `03_verify.py` exits with 0 only when every file is unchanged. `02_analyze.py` exits with 0 when every file could be parsed. Its warnings are findings about the data and do not change the exit code.

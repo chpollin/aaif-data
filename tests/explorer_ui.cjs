@@ -189,6 +189,16 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
       if (hash.startsWith('#examples')) { await page.locator('.line').first().click(); await page.waitForTimeout(250); }
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       check(`${hash} fits ${width} px`, wide <= 0, wide);
+      if (hash.startsWith('#examples')) {
+        // Every dot has to stand below the name of its period, whatever the number of periods.
+        const shifted = await page.evaluate(() => {
+          const middle = (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; };
+          const heads = [...document.querySelectorAll('.grid .col')];
+          if (new Set(heads.map((e) => Math.round(e.getBoundingClientRect().bottom))).size > 1) return 'names in two rows';
+          return [...document.querySelectorAll('.grid .cell')].filter((c, i) => Math.abs(middle(c) - middle(heads[i % heads.length])) > 2).length;
+        });
+        check(`every dot stands below its period at ${width} px`, shifted === 0, shifted);
+      }
       if (axe && width !== 640) {
         const rules = await page.evaluate(() => axe.run(document, { resultTypes: ['violations'] }).then((r) => r.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.nodes[0].target}`)));
         check(`${hash} accessibility at ${width} px`, !rules.length, rules.join(' | '));

@@ -5,7 +5,6 @@ project:
   repository: https://github.com/chpollin/aaif-data
 status: draft
 language: en
-version: 0.1
 created: 2026-12-28
 updated: 2026-12-28
 authors: [Christopher Pollin]
@@ -13,7 +12,11 @@ generated-with: Claude Code (Claude Opus 5.6)
 method:
   name: Promptotyping
   url: https://dhcraft.org/Promptotyping/
-related: [specification.md, data.md, annotation-model.md, journal.md]
+template:
+  name: Design template
+  version: 0.3
+  url: https://dhcraft.org/Promptotyping/templates/design.md
+related: [specification.md, data.md, annotation-model.md, testing.md, journal.md]
 ---
 
 # Interface design
@@ -41,10 +44,10 @@ Every number leads to the examples it counts. Every filter shows the count that 
 - Going back restores the opened example and its place. Every example has an address made of its corpus and the number of its adverb there, which the export lists as well. The address holds as long as the archived TEI of the corpus does not change.
 - On a phone one button switches between the examples and all fields, dots and filters. The name of each corpus stands above its dots there, so that all periods fit the width.
 - Every example line names its corpus, because one language can come from up to three corpora.
-- The Annotation view explains each value in one line, condensed from the annotation model.
+- The Annotation view explains each value in one line, condensed from the annotation model, except derived forms and genders, which their names explain.
 - The Compare view says that some corpora collected only adverbs that go with a verb, because their shares cannot be read as findings on the language.
 - Broken characters of Fr_A_DHAA appear repaired ([data.md](data.md#known-properties)), and a search for `coeur` also finds `cœur`.
-- An opened example replaces its line with the full context and an interlinear annotation in words. The codes of the TEI do not appear.
+- An opened example replaces its line with its context and an interlinear annotation in words. The context is cut to a window around the construction, because Pt_APM_DeG and Ro_ADP_aaif annotate whole texts. There most examples are cut, which an ellipsis marks. The export and the copied quotation contain the same window. The codes of the TEI do not appear.
 - A range of years counts at its first year. Sources without a year form their own column.
 - An example with two verbs counts for both, in the search and in the profile of an adverb.
 - A verb with several dictionary meanings shows the most frequent one and says how many meanings there are and how many examples this one covers.
@@ -58,7 +61,7 @@ The density check of the repository `pruefansicht` passes for Corpora. It report
 
 ## Checks
 
-`06_check_explorer.py` reads the TEI a second time with its own traversal and compares adverbs, lemmas, codes and texts with the generated data. `tests/explorer_ui.cjs` drives the interface in Chromium, Firefox or WebKit and compares every filter count, profile count and share with the examples it leads to. It also covers keyboard use, going back, export, example links, three screen widths, the accessibility rules of axe-core and requests to other servers.
+What the checks of data and interface cover is described in [testing.md](testing.md#acceptance). It has not been tried on a physical phone or by a linguist.
 
 ## Operator feedback
 

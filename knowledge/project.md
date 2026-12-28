@@ -6,7 +6,7 @@ project:
 status: draft
 language: en
 created: 2026-09-24
-updated: 2026-09-24
+updated: 2026-12-28
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
@@ -53,13 +53,17 @@ The website of the research group also lists a review of the database in Revista
 
 GAMS keeps the data in Fedora objects and renders them through a presentation layer that is maintained separately in `ZIMLAB/aaif`. The archive makes the data available as plain files in a public Git repository, with checksums that tie every file to its source URL and retrieval date, so the data can be read, cited and checked without GAMS. The analysis records where TEI, RDF and ontology disagree, which matters for anyone who reuses the RDF or the ontology.
 
+## Value
+
+The archive and its interface serve above all Romance and historical linguists, who find attestations annotated by linguists, mostly with date and source, that automatic word-class tagging can hardly be expected to supply because the forms are adjectives (an inference, no tagger was tested). Lexicographers gain most from the French dictionary corpus. For Digital Humanities the database is a documented case of what is lost between annotation model, TEI, RDF and search. The value lies in the manual annotation, and access to it was the weak point, since the codes cannot be read without the manual and three corpora cannot be found through the search of the website. A readable interface to the TEI therefore serves readers more than further work on the RDF (assessment shared by the operator, 2026-12-28). What may be concluded from the data is described in [data.md](data.md#what-the-data-support).
+
 ## Standards
 
 TEI P5 in the project's subset (ODD and RelaxNG in `o:aaif.odd`), RDF/XML generated from the TEI, an OWL ontology for the annotation model, Dublin Core and RDA properties for the bibliographies.
 
 ## Technical implementation
 
-Three Python scripts in the script-pipeline regime, `01_fetch.py` for the retrieval, `02_analyze.py` for the checks of TEI, RDF and ontology and `03_verify.py` for the checksums, with `lxml` and `rdflib`, managed by `uv` ([testing.md](testing.md)).
+Python scripts in the script-pipeline regime with `lxml` and `rdflib`, managed by `uv`. They retrieve, analyse and verify the archive, count the categories for the profile view and prepare and check the data of the search interface. [specification.md](specification.md#scope) describes each script, [testing.md](testing.md) the checks. Both interfaces are static pages without a build step.
 
 ## Scope
 

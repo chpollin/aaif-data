@@ -24,7 +24,7 @@ The archive is readable without GAMS and without running code. Every statement a
 
 ## Scope
 
-Retrieval, verification and analysis of the AAIF data, its documentation, and the profile view on GitHub Pages built from aggregated counts (ADR-9). Correcting the data, publishing derived corpus files and maintaining the website are out of scope.
+Retrieval, verification and analysis of the AAIF data, its documentation, the profile view on GitHub Pages built from aggregated counts (ADR-9), and the unpublished search interface in `explorer/` (ADR-10). Correcting the data, publishing derived corpus files and maintaining the website are out of scope.
 
 ## Known limits
 

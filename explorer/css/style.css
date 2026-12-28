@@ -119,7 +119,7 @@
 
   /* Dots over time */
   .grid, .timeline { display: grid; align-items: center; }
-  .grid { grid-template-columns: 13.5rem 1fr 1.4fr 1.4fr repeat(12, minmax(0, 1fr)); grid-auto-rows: 1.5rem; }
+  .grid { grid-template-columns: 13.5rem 1fr 1.4fr 1.4fr repeat(var(--after-latin), minmax(0, 1fr)); grid-auto-rows: 1.5rem; }
   .grid .col, .timeline .col { font-size: var(--small); color: var(--muted); text-align: center; white-space: nowrap; }
   .grid .col:hover, .grid .row-label:hover { background: var(--hover); }
   .corner { font-size: var(--small); color: var(--muted); }
@@ -281,7 +281,7 @@
   body:has(.filters-open) .site-foot { display: none; }
   .filters-open .work { padding-block-end: 1rem; }
   /* Each corpus name stands above its dots, so all periods fit the width of a phone. */
-  .grid { grid-template-columns: repeat(15, minmax(0, 1fr)); grid-auto-rows: auto; margin-inline: -0.5rem; }
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)) repeat(var(--after-latin), minmax(0, 1fr)); grid-auto-rows: auto; margin-inline: -0.5rem; }
   .grid .corner { display: none; }
   .grid .col { writing-mode: vertical-rl; rotate: 180deg; width: 100%; height: 4.5rem; line-height: 1.4rem; text-align: start; overflow: hidden; }
   .grid .row-label { grid-column: 1 / -1; margin: 0.35rem 0 0; padding: 0.15rem 0.5rem; font-size: var(--small); }
