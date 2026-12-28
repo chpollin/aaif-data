@@ -1,5 +1,5 @@
 // Profile of one adverb: with which verbs it occurs, since when, and in which meaning.
-import { CORPUS_ORDER, EPOCHS, LANGUAGES, db, fold, onTexts, source, valueLabel, UNDATED } from './data.js';
+import { CORPUS_ORDER, EPOCHS, LANGUAGES, db, fold, meaningOf, onTexts, source, valueLabel, UNDATED } from './data.js';
 import { dot, examplesLabel, fmt, h, hideTip, href, phrase, segmented, tip } from './ui.js';
 
 const ROWS = 14;
@@ -76,8 +76,8 @@ function profile(entry, query, go) {
       const g = groups.get(value);
       g.hits.push(i);
       g.cells[db.epochOf[i]]++;
-      const meaning = db.meanings[unit[4]];
-      if (meaning) g.meanings.set(meaning, (g.meanings.get(meaning) || 0) + 1);
+      const meaning = meaningOf(i);
+      if (meaning?.lang === 'fr') g.meanings.set(meaning.text, (g.meanings.get(meaning.text) || 0) + 1);
     }
   }
   const rows = [...groups.values()].sort((a, b) => b.hits.length - a.hits.length);

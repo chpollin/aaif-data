@@ -53,6 +53,7 @@ CONTROL_CHARACTERS = {
     0x9C: "\u0153",
     0x92: "\u2019",
     0x200E: None,
+    0x202C: None,
 }
 # The header of this corpus has no citation, this is the one of the GAMS home page.
 CITATIONS = {
@@ -128,9 +129,16 @@ def _sources(path: Path, corpus: str) -> dict[str, list]:
             _year(date),
             field.get("settlement") or field.get("country", ""),
             field.get("term", ""),
-            field.get("idno", ""),
+            # Some addresses of Fr_A_Web follow a remnant of the example text.
+            re.sub(r"^.*?(?=https?://)", "", field.get("idno", ""), count=1),
         ]
     return sources
+
+
+def _source(sources: dict[str, list], key: str) -> list:
+    """Record of a reference. Some references of Fr_A_Web have remnants after the identifier."""
+    record = sources.get(key) or sources.get(key.partition(" ")[0])
+    return record or ["", key, "", None, "", "", ""]
 
 
 def _tokens(node: etree._Element, unit: etree._Element | None = None) -> list[tuple]:
@@ -287,13 +295,13 @@ def main() -> int:
                 if node.find(f".//{TEI}w") is None:
                     source = _text(node)
                     continue
+                # One example stands where its reference should be, so its source is unknown.
+                source = ""
             cited = _text(node.find(f"{TEI}bibl/{TEI}citedRange"))
             for left, segments, right, meaning in _units(node):
                 if source not in source_ids:
                     source_ids[source] = len(index["sources"])
-                    index["sources"].append(
-                        sources.get(source, ["", source, "", None, "", "", ""])
-                    )
+                    index["sources"].append(_source(sources, source))
                 words = [s for s in segments if isinstance(s, list)]
                 unit = len(index["units"])
                 index["units"].append(

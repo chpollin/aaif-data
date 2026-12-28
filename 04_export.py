@@ -192,6 +192,7 @@ def _declared(header: etree._Element, errors: list[str], name: str) -> dict | No
     for label, values in re.findall(r"([A-Za-z][A-Za-z ]*?)\s*\(([^()]*)\)", text):
         key = DECLARED_CATEGORY.get(label.strip().lower())
         if key is None:
+            errors.append(f"{name}: declared category {label.strip()!r} not recognised")
             continue
         codes = []
         for token in values.split("/"):

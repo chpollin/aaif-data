@@ -59,7 +59,7 @@ Further project publications are listed in [knowledge/project.md](knowledge/proj
 
 ## Citation and licence
 
-The data is licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) as declared in every TEI header. The website suggests this citation for the database:
+The data is licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) as declared in the TEI headers of corpora and bibliographies. The ODD states CC BY-SA 3.0 and BSD-2-Clause, the terms of the TEI Consortium. The website suggests this citation for the database:
 
 Schneider, Gerlinde / Pollin, Christopher / Gerhalter, Katharina / Hummel, Martin (2020): Adjective-Adverb Interfaces in Romance. Open-Access Database (=AAIF-Database). https://gams.uni-graz.at/context:aaif
 

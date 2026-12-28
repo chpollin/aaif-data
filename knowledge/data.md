@@ -47,7 +47,7 @@ Each corpus was compiled by linguists of the Research Group on Adjective-Adverb 
 | `o:aaif.itaaaif` | It_A_aaif | Italian varieties | Dialect literature from Naples (14th to 21st century), Sicily, Calabria and Salento |
 | `o:aaif.ltpaaif` | Lt_P_aaif | Latin | Prepositional adverbials with adjectival core from the 4th century BC to the 3rd century AD, from the Thesaurus Linguae Latinae |
 | `o:aaif.ptapmdeg` | Pt_APM_DeG | Portuguese | Spoken and written Brazilian Portuguese of the 20th century from the corpus Discurso & Gramática, as whole texts |
-| `o:aaif.roadpaaif` | Ro_ADP_aaif | Romanian | Old Romanian texts of the 16th to 18th century, as whole texts |
+| `o:aaif.roadpaaif` | Ro_ADP_aaif | Romanian | Old Romanian texts of the 16th to 18th century, up to 30 pages of each |
 | `o:aaif.spacdh` | Sp_A_CDH | Spanish | "Verb + adjective-adverb" phrases from the 13th to the 21st century, from the CDH corpus of the Real Academia Española |
 | `o:aaif.spapcordiam` | Sp_AP_Cordiam | Spanish | American Spanish of the 16th to 19th century from CORDIAM, with single letters of 1902 to 1905 |
 | `o:aaif.spapsh3` | Sp_AP_SH3 | Spanish | Spain and Mexico from the 13th to the 21st century, the reading corpus of Sintaxis histórica de la lengua española III |
@@ -71,7 +71,9 @@ The TEI header holds titles and abbreviation, responsibilities, funder, `extent`
 
 The body is a sequence of `div`. Each opens with a `list` of `ab` values taken from the paragraph styles of the Word template. `corpus` is the corpus identifier, `resp` the annotator's initials, `status` the editing cycle, `bibliography` the `xml:id` of the source in the bibliography object and `all_words` the size of the source text. Fr_A_DHAA carries `ref` instead of `all_words`. A `bibliography` value holds for all following examples until the next one, so a `div` groups the examples of one source, and in Fr_A_DHAA it holds a single example.
 
-A `p` is one context paragraph, with `bibl/citedRange` for page or verse when given, the sentences as `s`, and the annotated construction as `phr[@type='syntagm']`. The manual allows paragraphs without an annotated syntagm, and the corpora that contain whole texts (Pt_APM_DeG, Ro_ADP_aaif) have many of them. Inside a syntagm, `w` elements carry `@type` (`adverb`, `verb`, `subject`, `preposition`, `article`, `possessive`), `@lemma` and `@function`, a compact code in which each character stands for one category ([annotation-model.md](annotation-model.md)). A subject that is not overt is an empty `w` with `rend="hidden"`.
+A `p` is one context paragraph, with `bibl/citedRange` for page or verse when given, the sentences as `s`, and the annotated construction as `phr[@type='syntagm']`. The manual allows paragraphs without an annotated syntagm, and the corpora that contain whole texts (Pt_APM_DeG, Ro_ADP_aaif) have many of them. Inside a syntagm, `w` elements carry `@type` (`adverb`, `verb`, `subject`, `preposition`, `article`, `possessive`), `@lemma` and `@function`, a compact code in which each character stands for one category ([annotation-model.md](annotation-model.md)). A subject that is not overt is an empty `w` with `rend="hidden"`. In Fr_A_DHAA `w/@n` also gives the number of syllables of the adverb, and `interpGrp/interp` in the syntagm the meaning of the combination.
+
+`note` elements in the text hold remarks of the annotators and context. In Pt_APM_DeG they describe interviewee, part and text type, in other corpora some record doubts about a categorisation. The search interface does not show them.
 
 ### Bibliography TEI
 
@@ -98,11 +100,27 @@ The data do not show whether a usage became more frequent over time or is more c
 
 - Each corpus follows its own question. Fr_A_DHAA alone supplies more than a third of all tagged adverbs, and its examples increase towards the 19th and 20th century. In It_A_aaif more than half of the adverbs belong to the lemma `buono`.
 - Fr_A_Web was compiled by searching for combinations already recorded in Fr_A_DHAA, as its header states. It therefore documents mainly the continued use of known combinations and gives little evidence of new ones.
-- Fr_A_DHAA, Fr_A_Web and Sp_A_CDH collected adverbs that go with a verb, while Pt_APM_DeG and Ro_ADP_aaif annotate whole texts, so the shares of the attribution targets reflect the collection as well as the language.
+- Fr_A_DHAA, Fr_A_Web and Sp_A_CDH collected adverbs that go with a verb, while Pt_APM_DeG and Ro_ADP_aaif annotate continuous text, so the shares of the attribution targets reflect the collection as well as the language.
 
 The model description says that some categories may be vague and may have been used slightly differently by the annotators. Neither the description nor the manual reports a measurement of agreement between annotators, so differences of a few percent between corpora should not be interpreted.
 
 Two uses beyond linguistics are proposals and have not been tried. The attribution target could serve as a test of whether an LLM recognises what an adverb relates to, and the losses between model, TEI, RDF and search could serve as teaching material on data modelling.
+
+### How the corpora were collected
+
+The headers of the TEI describe the collection. A corpus that was searched with a list of adverbs can only contain adverbs of that list, and three lists come from other corpora of the database. The adverbs found in these corpora are therefore not independent of each other (inference).
+
+| Corpus | Collection |
+|---|---|
+| Fr_A_DHAA | Search in Frantext and the corpus of the Dictionnaire du Moyen Français, with a list of verb and adverb combinations from two earlier studies (Heise 1912, Grundt 1972) |
+| Fr_A_Web | Google search in blogs and forums for the combinations of Fr_A_DHAA |
+| Sp_A_CDH | Search in the CDH for verbs with the most frequent Spanish adjectives, without copula verbs |
+| Sp_AP_Cordiam | Search in CORDIAM with the adverbs of Sp_A_CDH and Sp_AP_SH3 and older spellings, selected by hand |
+| Sp_AP_SH3 | Reading of texts from five centuries, limited to an equal number of words per text |
+| Pt_APM_DeG | Reading of all texts of an existing interview corpus |
+| Ro_ADP_aaif | Reading of ten texts, up to 30 pages each |
+| It_A_aaif | Reading of texts, most examples from Naples |
+| Lt_P_aaif | Reading of the works in the index of the Thesaurus Linguae Latinae, only prepositional phrases |
 
 ## Limits
 
@@ -148,12 +166,19 @@ These properties were found by `02_analyze.py` or by the check named with the pr
 
 - The RDF uses names of the `aaif:` namespace that the ontology does not declare, the ontology declares related names for the same concepts ([annotation-model.md](annotation-model.md)). The search form of the website uses the names of the RDF.
 - The headers of Fr_A_DHAA, Ro_ADP_aaif and Sp_AP_SH3 name their CMDI context with `ref[@type='context']`, the others with `ref[@type='corpus']`. The RDF of these three corpora therefore lacks the link from the corpus object to its context. The database search of the website always restricts by corpus and joins on that link, so the core of its query returns nothing for Fr_A_DHAA, Ro_ADP_aaif and Sp_AP_SH3 on the live triple store. These three corpora cannot be found through the search interface, only read as full text.
-- Fr_A_DHAA holds characters of the Windows-1252 encoding as control characters, mostly U+009C in place of `œ` (`c\x9cur` for `cœur`), in single cases U+008C for `Œ` and U+0092 for the apostrophe. The same corpus also contains many correctly written `œ`, so a search for `cœur` finds only part of the passages. The RDF of the corpus carries the same characters, and single titles of the bibliography are affected. Fr_A_Web contains single invisible direction marks (U+200E). Found by a character scan of TEI and RDF on 2026-12-28.
+- Fr_A_DHAA holds characters of the Windows-1252 encoding as control characters, mostly U+009C in place of `œ` (`c\x9cur` for `cœur`), in single cases U+008C for `Œ` and U+0092 for the apostrophe. The same corpus also contains many correctly written `œ`, so a search for `cœur` finds only part of the passages. The RDF of the corpus carries the same characters, and single titles of the bibliography are affected. Fr_A_Web contains invisible direction marks (U+200E and U+202C). Found by a character scan of TEI and RDF on 2026-12-28.
+- None of the archived TEI files is valid against the archived RelaxNG schema. Among others the schema does not know `interp` and `interpGrp`, and header and metadata lists differ from it. The publications describe a validation of the TEI from the Word tool, which the archived files do not confirm. Found by validating with `lxml` on 2026-12-28.
+- Single syntagms contain no tagged adverb, in Fr_A_DHAA, Pt_APM_DeG, Ro_ADP_aaif, Lt_P_aaif and It_A_aaif, although the model makes this tag obligatory. The search interface leaves them out.
+- Line breaks of the sources stand as the literal text `<lb/>` in Sp_A_CDH, Sp_AP_SH3, Fr_A_Web and It_A_aaif.
+- One word each in Pt_APM_DeG and Sp_AP_Cordiam was not converted and stands in the text in the bracket notation of the Word tool.
+- Some Fr_A_DHAA examples have no meaning. Four examples of It_A_aaif have a note in Standard Italian that is marked as German.
+- The RDF states `reduplicated` and `prepositionalPhrase` as false for every adverb of Fr_A_DHAA, although this corpus does not annotate either category. These values must not be read as findings.
+- Single examples are identical in text, annotation and source.
 - Single sources have no usable date. The Fr_A_Web bibliography contains empty dates and typing errors such as `17.6.014`, `18.8.82015` and `12.10.2105`, and the bibliographies of Fr_A_DHAA and Lt_P_aaif contain empty dates. Found while preparing the search interface on 2026-12-28.
 - Lemma IRIs carry no language, so lemmas of equal spelling in different languages share one node, for example Spanish and Portuguese `alto`. The project publications define a lemma as a normalised form within one language and describe cross-language lemma search only for identically spelled prepositions such as `de`, so the shared node is a side effect of the IRI pattern. The search matches lemma text and is not affected. Lemmas with spaces give invalid IRIs, among them multi-word verb lemmas in Ro_ADP_aaif and trailing spaces in Fr_A_DHAA. One Romanian lemma contains a remnant of the Word bracket notation.
 - In the Fr_A_Web bibliography some `xml:id` values carry trailing URLs, dates or text, so they are not valid XML names and do not match the references in the corpus. Lt_P_aaif contains two undefined references to Latin works (`Cic.Catil.`, `Suet.Galba.`).
 - The attribution target verb and subject, a distinct and searchable value according to the annotation model and the manual, is written to the RDF as `aaif:Verb`. The search form offers `aaif:VerbSubject`, which neither the archived RDF nor the live triple store contains, so a search for it finds nothing, and a search for the target verb also returns every verb-and-subject case, in all corpora ([annotation-model.md](annotation-model.md#unresolved-phenomena)).
-- In Lt_P_aaif some annotated words, mostly hidden verbs, stand outside the syntagm and are missing from the RDF. In Sp_AP_Cordiam one example was entered in the bibliography paragraph style, so its text and syntagm stand in `ab[@type='bibliography']`, its reference is undefined and it has no RDF.
+- In Lt_P_aaif some annotated words, among them adverbs, prepositions and overt and hidden verbs, stand outside the syntagm and are missing from the RDF. In Sp_AP_Cordiam one example was entered in the bibliography paragraph style, so its text and syntagm stand in `ab[@type='bibliography']`, its reference is undefined and it has no RDF.
 - The stated number of tagged adverbs in the header matches the TEI only in Sp_A_CDH and differs strongly in Fr_A_DHAA, Lt_P_aaif and Ro_ADP_aaif. The stated token count is a round placeholder in most headers and does not match the `all_words` sums.
 - The published TEI of Fr_A_DHAA did not pass through `aaif-TOTEI.xsl`, the stylesheet that completes header and metadata lists. Its lists still have `type="metadata"` and no `all_words`, whereas the lists of the other eight corpora have the form this stylesheet produces. This explains the word count of zero. Found by comparing the TEI with the stylesheet on 2026-12-28.
 - `body/@xml:lang` uses `sp` for Spanish and `lt` for Latin, where BCP 47 has `es` and `la` (`lt` is Lithuanian).

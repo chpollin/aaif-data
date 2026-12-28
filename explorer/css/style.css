@@ -234,6 +234,7 @@
   .share::before { content: ""; position: absolute; inset: 0 0 auto; block-size: 0.8rem; background: var(--panel); }
   .share .bar { position: relative; display: block; block-size: 0.8rem; inline-size: max(2px, var(--share)); background: var(--accent); border-radius: 0 0.15rem 0.15rem 0; }
   a.share:hover .bar { background: var(--brand); }
+  .undeclared .bar { background: repeating-linear-gradient(135deg, var(--accent) 0 2px, var(--panel) 2px 5px); }
   a.share:hover { text-decoration: underline; }
   .zero { color: var(--muted); font-size: var(--small); }
 

@@ -79,8 +79,8 @@ The terms of the database and the archive are defined in [INDEX.md](INDEX.md#ter
 
 ## Licence
 
-The data is licensed CC BY 4.0 as declared in every TEI header, with the Department of Romance Studies and ZIM of the University of Graz as publishers. The website suggests this citation for the database:
+The data is licensed CC BY 4.0 as declared in the TEI headers of corpora and bibliographies, with the Department of Romance Studies and ZIM of the University of Graz as publishers. The website suggests this citation for the database:
 
 Schneider, Gerlinde / Pollin, Christopher / Gerhalter, Katharina / Hummel, Martin (2020): Adjective-Adverb Interfaces in Romance. Open-Access Database (=AAIF-Database). https://gams.uni-graz.at/context:aaif
 
-Individual corpora are cited as given in their TEI header. The annotation tool at https://github.com/zimgraz/aaif is licensed Apache 2.0. The scripts and knowledge documents of this repository are licensed MIT and CC BY 4.0.
+Individual corpora are cited as given in their TEI header. The annotation tool at https://github.com/zimgraz/aaif is licensed Apache 2.0. The ODD `o:aaif.odd` states CC BY-SA 3.0 and BSD-2-Clause, the terms of the TEI Consortium. The scripts and knowledge documents of this repository are licensed MIT and CC BY 4.0.

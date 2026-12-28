@@ -82,7 +82,7 @@ GAMS
 : Geisteswissenschaftliches Asset Management System, the Fedora-based repository of the Centre for Information Modelling at the University of Graz, which publishes the database.
 
 Normative form
-: The TEI, validated against the schema of the annotation model. The RDF is derived from it at ingest, and the ontology serves as reference model.
+: The TEI, which the project publications give the normative role. The RDF is derived from it at ingest, and the ontology serves as reference model.
 
 PID
 : Persistent identifier of a GAMS object, such as `o:aaif.spapsh3`.
@@ -91,7 +91,7 @@ Prepositional adverbial
 : An adverbial prepositional phrase with an adjectival core, as in Portuguese `de novo` or Spanish `a ciegas`.
 
 Syntagm
-: The annotated construction in a paragraph, encoded as `phr[@type='syntagm']`, containing at least one adverb and optionally its verb, subject, preposition, article or possessive.
+: The annotated construction in a paragraph, encoded as `phr[@type='syntagm']`, normally containing at least one adverb and optionally its verb, subject, preposition, article or possessive.
 
 Tagged example
 : The project's counting unit, one per annotated adverb, as stated in the corpus header under `extent`.

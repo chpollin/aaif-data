@@ -1,7 +1,7 @@
 // Start view: describe a construction, see where it was collected, read the lines.
 import {
   CATEGORY_KEYS, CORPUS_NAMES, CORPUS_ORDER, EPOCHS, LANGUAGES, ORDERS, SHORT_NAMES, db, everything, fold, onTexts, order, run,
-  source, valueLabel, verbsOf, yearLabel, plainText, exampleId,
+  meaningOf, source, valueLabel, verbsOf, yearLabel, plainText, exampleId,
 } from './data.js';
 import {
   citation, copyButton, dot, download, examplesLabel, filtersOf, fmt, glossed, h, hideTip, href, marked, reference, tip,
@@ -379,10 +379,10 @@ function toggleDetail(item, line, i, v) {
   const r = reference(unit);
   const lemma = db.lemmas[db.lemmaOf[i]];
   const key = db.corpus[db.corpusOf[i]];
-  const meaning = db.meanings[db.units[unit][4]];
+  const meaning = meaningOf(i);
   item.append(h('div', { class: 'detail' },
     glossed(i, v.query.text),
-    meaning && h('p', { class: 'meaning' }, 'Meaning in the historical dictionary: ', h('span', { lang: 'fr' }, meaning)),
+    meaning && h('p', { class: 'meaning' }, `${meaning.label}: `, h('span', { lang: meaning.lang }, meaning.text)),
     h('p', { class: 'source' },
       r.url ? h('a', { href: r.url, rel: 'noreferrer' }, r.name) : h('strong', {}, r.name), `, ${[r.date, r.place, r.region].filter(Boolean).join(', ')}. ${CORPUS_NAMES[key]}.`),
     h('div', { class: 'actions' },

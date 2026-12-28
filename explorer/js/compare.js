@@ -32,6 +32,7 @@ export function show(root, query, go) {
       type: 'radio', name, value, checked: value === current, onchange: () => go('compare', { category, scope, [name]: value }),
     }), h('span', {}, text))));
 
+  let anyUndeclared = false;
   const table = h('table', { class: 'compare' },
     h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Corpus'), values.map((v) => h('th', { scope: 'col' }, valueLabel(category, v))), h('th', { scope: 'col', class: 'num' }, 'Total'))),
     h('tbody', {}, CORPUS_ORDER.map((key) => {
@@ -49,8 +50,11 @@ export function show(root, query, go) {
         const q = { corpus: [key], [category]: [v] };
         if (scope !== 'all' && category !== 'pp') q.pp = SCOPE_VALUE[scope];
         const inner = [h('span', { class: 'bar', style: { '--share': `${(100 * n) / c.total}%` } }), h('span', {}, share)];
-        const name = `${CORPUS_NAMES[key]}, ${valueLabel(category, v)}: ${fmt(n)} of ${fmt(c.total)} adverbs`;
-        return h('td', {}, v === '_odd' ? h('span', { class: 'share' }, inner) : tip(h('a', { class: 'share', href: href('examples', q), 'aria-label': name }, inner)));
+        // The header lists the values a corpus uses. The TEI has single others, which may be slips.
+        const undeclared = Array.isArray(declared) && !v.startsWith('_') && !declared.includes(v);
+        anyUndeclared ||= undeclared;
+        const name = `${CORPUS_NAMES[key]}, ${valueLabel(category, v)}: ${fmt(n)} of ${fmt(c.total)} adverbs${undeclared ? ', not named in the corpus description' : ''}`;
+        return h('td', { class: undeclared && 'undeclared' }, v === '_odd' ? h('span', { class: 'share' }, inner) : tip(h('a', { class: 'share', href: href('examples', q), 'aria-label': name }, inner)));
       }), h('td', { class: 'num' }, fmt(c.total)));
     })));
 
@@ -58,7 +62,8 @@ export function show(root, query, go) {
     h('aside', { class: 'side', 'aria-label': 'Comparison settings' }, radio('category', LABELS, category), radio('scope', SCOPES, scope)),
     h('div', { class: 'work' },
       h('h1', {}, `${category === 'target' ? 'What the adverb modifies' : LABELS[category]}, by corpus`),
-      h('p', { class: 'lead' }, 'Each row shows the shares within one corpus. The French corpora and Spanish CDH collected adverbs that go with a verb, and the corpora cover different centuries, so differences between rows partly reflect the collection. “Not coded” marks a value the corpus did not set out to record. “None found” may also be a gap.'),
-      h('div', { class: 'scroll' }, table))));
+      h('p', { class: 'lead' }, 'Each row shows the shares within one corpus. Every corpus was collected in its own way, some with lists of adverbs taken from another corpus, and covers different centuries. Differences between rows therefore partly reflect the collection. “Not coded” marks a value the corpus did not set out to record. “None found” may also be a gap.'),
+      h('div', { class: 'scroll' }, table),
+      anyUndeclared && h('p', { class: 'note' }, 'Striped bars are values that the description of the corpus does not name.'))));
   if (focus) root.querySelector(`.choices input[value="${focus}"]`)?.focus();
 }

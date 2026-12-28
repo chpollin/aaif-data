@@ -41,12 +41,12 @@ function epochOf(year) {
   return century < FIRST_CENTURY || century > LAST_CENTURY ? UNDATED : PERIODS.length + century - FIRST_CENTURY;
 }
 
-/** Folds case and diacritics and keeps the length, so a match position fits the original text. */
+/** Folds case, diacritics and apostrophes and keeps the length, so a match position fits the original text. */
 export function fold(text) {
   let out = '';
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    out += c < '\u0080' ? c.toLowerCase() : c.normalize('NFD')[0].toLowerCase()[0];
+    out += c === '’' ? "'" : c < '\u0080' ? c.toLowerCase() : c.normalize('NFD')[0].toLowerCase()[0];
   }
   return out;
 }
@@ -147,10 +147,18 @@ export const WORD_KEYS = ['adverb', 'verb', 'prep', 'text', 'form', 'example'];
 
 /**
  * Filters all adverbs in one pass. A record that fails exactly one group still counts for that group,
- * so every filter shows what choosing another of its values would give.
+ * so every filter shows what choosing another of its values would give. A written form belongs to its
+ * adverb and a linked example to no filter, because choosing something else removes them.
  * @param {object} query lists per LIST_KEYS and strings per WORD_KEYS
  */
 export function run(query) {
+  if (query.example) {
+    const i = byExampleId(query.example);
+    const { counts } = run({ ...query, example: '' });
+    counts.cells = db.corpus.map(() => new Int32Array(EPOCHS.length));
+    if (i >= 0) counts.cells[db.corpusOf[i]][db.epochOf[i]] = 1;
+    return { hits: i >= 0 ? [i] : [], counts };
+  }
   const tests = [];
   const add = (group, test) => tests.push([group, test]);
   const has = (key) => query[key]?.length;
@@ -162,11 +170,13 @@ export function run(query) {
     const pass = db.valueOf[key].map((v) => s.has(v));
     add(key, (i) => pass[db.codeOf[i]]);
   }
-  if (query.adverb) { const id = db.ids.lemmas.get(query.adverb) ?? -1; add('adverb', (i) => db.lemmaOf[i] === id); }
+  if (query.adverb || query.form) {
+    const id = query.adverb && (db.ids.lemmas.get(query.adverb) ?? -1);
+    const form = query.form && db.forms.indexOf(query.form);
+    add('adverb', (i) => (!query.adverb || db.lemmaOf[i] === id) && (!query.form || db.formOf[i] === form));
+  }
   if (query.verb) { const id = db.ids.verbs.get(query.verb) ?? -1; add('verb', (i) => db.units[db.unitOf[i]][2].includes(id)); }
   if (query.prep) { const id = db.ids.preps.get(query.prep) ?? -1; add('prep', (i) => db.units[db.unitOf[i]][3] === id); }
-  if (query.form) { const id = db.forms.indexOf(query.form); add('form', (i) => db.formOf[i] === id); }
-  if (query.example) { const id = byExampleId(query.example); add('example', (i) => i === id); }
   if (query.text) { const needles = spellings(query.text); add('text', (i) => { const text = foldedText(db.unitOf[i]); return needles.some((n) => text.includes(n)); }); }
 
   const hits = [];
@@ -206,6 +216,13 @@ export function valueLabel(category, value) {
   if (value === '_none') return 'Not recorded';
   if (value === '_odd') return 'Unclear code';
   return db.category[category].values[value];
+}
+
+/** The meaning noted with an example. The dictionary gives it in French, the four Italian notes give the text in Standard Italian. */
+export function meaningOf(i) {
+  const text = db.meanings[db.units[db.unitOf[i]][4]];
+  if (!text) return null;
+  return db.corpus[db.corpusOf[i]] === 'fradhaa' ? { text, label: 'Meaning in the historical dictionary', lang: 'fr' } : { text, label: 'Note on the meaning', lang: 'it' };
 }
 
 export function source(unit) {

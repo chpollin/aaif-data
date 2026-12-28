@@ -25,11 +25,23 @@ This journal is the curated backward-looking provenance index of the archive. Cu
 
 ## Open
 
+- Questions for the linguists of the Department of Romance Studies. Are the explanations and chosen examples of the Annotation view correct, what does the verb code `x` of Fr_A_DHAA mean, are round years such as 1100 and 1200 exact dates, and should the doubts recorded in `note` be visible?
+- Before the texts are published, the terms of Frantext, CDH, CORDIAM and the web sources and the first names spoken in the Brazilian interviews have to be considered.
+- The defects of the TEI have not been reported to the data owners.
+- No linguist has worked with the interface on a research question of their own.
 - Requirements 6 to 9 in [specification.md](specification.md#search-interface) are a proposal and wait for the operator.
 - The assessment in [data.md](data.md#what-the-data-support) has not been read by the linguists of the Department of Romance Studies.
 - Decision of the operator on the interface in `explorer/`, described in [design.md](design.md). Publishing it would put the example texts on GitHub Pages in prepared form, which goes beyond the aggregated counts of [ADR-9](specification.md#adr-9-derived-counts-and-a-profile-view-on-github-pages), and would require `explorer/data/` to be versioned or built by a GitHub Action.
 
 ## Entries
+
+### 2026-12-28 Independent review of knowledge base and interface
+
+- Trigger: an agent with a fresh context reviewed documents, code and data without knowing the assessment of the building agent. The readers of the earlier entries of this day were agents as well.
+- Found: one American Spanish example was shown and cited with the source of the example before it. `06_check_explorer.py` did not notice damaged codes, sources, years, verbs or meanings. Counts were wrong beside a written form and a linked example. Four Italian notes appeared as meanings of the French dictionary. Several properties of the TEI were not documented, among them that no file is valid against the archived schema. All findings that were followed up were confirmed by a check of their own.
+- Corrected: the interface, both of its checks, [data.md](data.md), [annotation-model.md](annotation-model.md), [specification.md](specification.md), [design.md](design.md) and [testing.md](testing.md). `01_fetch.py` no longer gives a changed local file a new checksum, and `04_export.py` reports unknown category names.
+- Rejected: a data version in the footer of the interface, since the address of an example already names the condition under which it holds.
+- Evidence: the new data check found shortened web addresses in the correction itself before they were kept. It passes for all adverbs and reports each of the damages in `tests/explorer_data_damage.py`. A run of `01_fetch.py` on a copy without network reported a damaged file and left the manifest unchanged.
 
 ### 2026-12-28 Curation of the knowledge base against data and code
 

@@ -37,13 +37,13 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   const wrong = await page.evaluate(async () => {
     const { run, db, CATEGORY_KEYS, EPOCHS } = await import('./js/data.js');
     const bad = [];
-    const base = [{}, { adverb: 'haut' }, { corpus: ['ptapmdeg'] }, { epoch: ['c19'], target: ['v'] }, { prep: 'a', semantic: ['t'] }, { text: 'coeur' }];
+    const base = [{}, { adverb: 'haut' }, { corpus: ['ptapmdeg'] }, { epoch: ['c19'], target: ['v'] }, { prep: 'a', semantic: ['t'] }, { text: 'coeur' }, { adverb: 'haut', form: 'haute' }, { example: 'spapsh3-3' }];
     for (const query of base) {
       const { hits, counts } = run(query);
       if (new Set(hits).size !== hits.length) bad.push('duplicate');
       for (const key of CATEGORY_KEYS) {
         for (const [value, n] of Object.entries(counts[key])) {
-          const got = run({ ...query, [key]: [value] }).hits.length;
+          const got = run({ ...query, example: '', [key]: [value] }).hits.length;
           if (got !== n) bad.push(`${JSON.stringify(query)} ${key}=${value}: ${n} promised, ${got} found`);
         }
       }
@@ -51,7 +51,7 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
       if (cells !== hits.length) bad.push(`cells ${cells} of ${hits.length}`);
       for (const [key, table] of [['adverb', 'lemmas'], ['verb', 'verbs'], ['prep', 'preps']]) {
         const top = [...counts[key]].map((n, id) => [n, db[table][id]]).filter(([n, w]) => n && w).sort((a, b) => b[0] - a[0]).slice(0, 12);
-        for (const [n, word] of top) if (run({ ...query, [key]: word }).hits.length !== n) bad.push(`${key} ${word}`);
+        for (const [n, word] of top) if (run({ ...query, example: '', ...(key === 'adverb' && { form: '' }), [key]: word }).hits.length !== n) bad.push(`${key} ${word}`);
       }
     }
     return bad;

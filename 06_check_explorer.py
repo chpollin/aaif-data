@@ -1,10 +1,11 @@
 """Check the data of the search interface against the archived TEI.
 
-Reads the TEI a second time with its own short traversal and compares it with
-`explorer/data/`, so that an error in `05_explorer.py` cannot confirm itself.
-For every corpus it compares the sequence of annotated adverbs (form, lemma,
-code) and, per example, the text with all white space removed. Every index in
-`index.json` has to point to an existing entry.
+Reads the TEI a second time with its own traversal and compares it with `explorer/data/`,
+so that an error in `05_explorer.py` cannot confirm itself. For every tagged adverb, in the
+order of the TEI, it compares written form, lemma, code, the verbs and prepositions of its
+construction, the noted meaning, the record of the source with its year and the page. The
+shown context has to be part of the paragraph the adverb stands in and may be shortened
+only where it says so. `tests/explorer_data_damage.py` shows that the check can fail.
 
 Usage: uv run 06_check_explorer.py
 """
@@ -19,8 +20,10 @@ from lxml import etree
 ROOT = Path(__file__).parent
 DATA = ROOT / "explorer" / "data"
 TEI = "{http://www.tei-c.org/ns/1.0}"
-NOT_TEXT = {f"{TEI}bibl", f"{TEI}interpGrp", f"{TEI}note"}
-
+XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
+NOT_TEXT = {f"{TEI}{name}" for name in ("bibl", "interpGrp", "note", "list")}
+LATIN_PERIODS = {"early": -3, "classical": -2, "imperial": -1}
+SHORTEST_CUT = 250  # letters that have to remain on a side marked as shortened
 
 # The only characters the interface shows differently from the archived file.
 REPAIRED = [
@@ -28,13 +31,30 @@ REPAIRED = [
     ("\x8c", "\u0152"),
     ("\x92", "\u2019"),
     ("\u200e", ""),
+    ("\u202c", ""),
+    ("\u0152\u0152", "\u0152"),
 ]
+FIELDS = (
+    "form",
+    "lemma",
+    "code",
+    "verbs",
+    "preposition",
+    "meaning",
+    "source",
+    "year",
+    "page",
+)
+
+
+def _line(text: str) -> str:
+    for broken, right in REPAIRED:
+        text = text.replace(broken, right)
+    return re.sub(r"\s+", " ", text.replace("<lb/>", " ")).strip()
 
 
 def _bare(text: str) -> str:
-    for broken, right in REPAIRED:
-        text = text.replace(broken, right)
-    return re.sub(r"\s+", "", text.replace("<lb/>", ""))
+    return _line(text).replace(" ", "")
 
 
 def _text(node: etree._Element) -> str:
@@ -46,66 +66,191 @@ def _text(node: etree._Element) -> str:
     return "".join(parts)
 
 
-def _expected(corpus: str) -> tuple[list[tuple], set[str]]:
-    """Return the adverbs in document order and the bare text of every paragraph."""
-    path = ROOT / "data" / "tei" / f"o-aaif.{corpus}.TEI_SOURCE.xml"
+def _root(name: str) -> etree._Element:
     parser = etree.XMLParser(recover=True, huge_tree=True)
-    body = etree.parse(str(path), parser).getroot().find(f"{TEI}text")
-    adverbs = [
-        (
-            _bare("".join(w.itertext())),
-            re.sub(r"\s+", " ", w.get("lemma") or "").strip(),
-            w.get("function") or "",
-        )
-        for w in body.iter(f"{TEI}w")
-        if w.get("type") == "adverb"
-    ]
-    texts = [_bare(_text(p)) for p in body.iter(f"{TEI}p", f"{TEI}ab")]
-    return adverbs, texts
+    path = ROOT / "data" / "tei" / f"o-aaif.{name}.TEI_SOURCE.xml"
+    return etree.parse(str(path), parser).getroot()
 
 
-def _shown(text: list) -> str:
-    left, segments, right, _cited = text
+def _bibliography(corpus: str) -> dict[str, tuple]:
+    """Title, date and address per identifier. The author is left out, see `_source`."""
+    records = {}
+    for bibl in _root(f"{corpus}.bibl").iter(f"{TEI}bibl"):
+        # Of a repeated field the last one counts, as in the interface.
+        values = [
+            ([""] + [_line("".join(e.itertext())) for e in bibl.findall(TEI + tag)])[-1]
+            for tag in ("title", "date", "idno")
+        ]
+        if bibl.get(XML_ID):
+            title, date, address = values
+            start = re.search("https?://", address)
+            records[bibl.get(XML_ID)] = (
+                title,
+                date,
+                address[start.start() :] if start else address,
+            )
+    return records
+
+
+def _source(records: dict[str, tuple], key: str) -> tuple:
+    return records.get(key) or records.get(key.split(" ")[0]) or (key, "", "")
+
+
+def _year(date: str) -> int | None:
+    if date.lower() in LATIN_PERIODS:
+        return LATIN_PERIODS[date.lower()]
+    digits = re.search("[0-9]{4}", date)
+    return int(digits[0]) if digits and 100 < int(digits[0]) < 2027 else None
+
+
+def _construction(word: etree._Element) -> etree._Element:
+    """The syntagm of a word, or its sentence when a word in it has no syntagm."""
+
+    def syntagm(w: etree._Element) -> etree._Element | None:
+        return next(w.iterancestors(f"{TEI}phr"), None)
+
+    around = next(word.iterancestors(f"{TEI}s"), None)
+    if around is None:
+        around = next(word.iterancestors(f"{TEI}p", f"{TEI}ab"))
+    if any(syntagm(w) is None for w in around.iter(f"{TEI}w")):
+        return around
+    return syntagm(word)
+
+
+def expected(corpus: str) -> list[tuple[dict, str]]:
+    """Return what the TEI says about every adverb, with the bare text of its paragraph."""
+    records = _bibliography(corpus)
+    found = []
+    key = ""
+    for node in _root(corpus).find(f"{TEI}text").iter(f"{TEI}ab", f"{TEI}p"):
+        words = list(node.iter(f"{TEI}w"))
+        if node.tag == f"{TEI}ab":
+            if node.get("type") != "bibliography":
+                continue
+            key = "" if words else _line("".join(node.itertext()))
+        if not words:
+            continue
+        source = _source(records, key)
+        paragraph = _bare(_text(node))
+        page = node.find(f"{TEI}bibl/{TEI}citedRange")
+        constructions = [_construction(w) for w in words]
+        for word, construction in zip(words, constructions, strict=True):
+            if word.get("type") != "adverb":
+                continue
+            near = [
+                (w.get("type"), _line(w.get("lemma") or ""))
+                for w, c in zip(words, constructions, strict=True)
+                if c is construction and _line(w.get("lemma") or "")
+            ]
+            meaning = construction.find(f"{TEI}interpGrp/{TEI}interp")
+            coordinated = word.get("subtype") == "coordination"
+            code = (word.get("function") or "") + "_______"
+            facts = {
+                "form": _line("".join(word.itertext())).lower().strip(" .,:;!?*"),
+                "lemma": _line(word.get("lemma") or ""),
+                "code": code[:7] + ("c" if coordinated else "n"),
+                "verbs": [lemma for kind, lemma in near if kind == "verb"],
+                "preposition": " ".join(x for kind, x in near if kind == "preposition"),
+                "meaning": ""
+                if meaning is None
+                else _line("".join(meaning.itertext())),
+                "source": source,
+                "year": _year(source[1]),
+                "page": "" if page is None else _line("".join(page.itertext())),
+            }
+            found.append((facts, paragraph))
+    return found
+
+
+def _context_error(text: list, position: int, form: str, paragraph: str) -> str:
+    left, segments, right, _page = text
+    word = segments[position]
+    if word[0] != "a" or word[1].lower().strip(" .,:;!?*") != form:
+        return "marks another word"
     middle = "".join(s if isinstance(s, str) else s[1] for s in segments)
-    return _bare(left.removeprefix("… ") + middle + right.removesuffix(" …"))
+    # An ellipsis can also belong to the text. Then the side is complete and may be short.
+    begins = paragraph.startswith(_bare(left + middle))
+    ends = paragraph.endswith(_bare(middle + right))
+    if not begins and not left.startswith("\u2026 "):
+        return "is shortened at the beginning without a mark"
+    if not ends and not right.endswith(" \u2026"):
+        return "is shortened at the end without a mark"
+    if (not begins and len(left) < SHORTEST_CUT) or (
+        not ends and len(right) < SHORTEST_CUT
+    ):
+        return "is shortened too much"
+    left = left if begins else left.removeprefix("\u2026 ")
+    right = right if ends else right.removesuffix(" \u2026")
+    return (
+        "" if _bare(left + middle + right) in paragraph else "is not in its paragraph"
+    )
+
+
+def compare(
+    index: dict, texts: dict[str, list], tei: dict[str, list[tuple[dict, str]]]
+) -> list[str]:
+    """Compare the interface data with the TEI and return one message per kind of error."""
+    errors = []
+    units = index["units"]
+    for number, corpus in enumerate(index["corpus"]):
+        first = next(i for i, u in enumerate(units) if u[0] == number)
+        shown = [a for a in index["adverbs"] if units[a[0]][0] == number]
+        if len(shown) != len(tei[corpus]):
+            errors.append(f"{corpus}: {len(shown)} adverbs, TEI has {len(tei[corpus])}")
+            continue
+        wrong: dict[str, list[int]] = {}
+        for i, (adverb, (facts, paragraph)) in enumerate(
+            zip(shown, tei[corpus], strict=True), start=1
+        ):
+            unit, position, lemma, form, code = adverb
+            _corpus, source, verbs, preposition, meaning = units[unit]
+            _author, title, date, year, _place, _type, address = index["sources"][
+                source
+            ]
+            text = texts[corpus][unit - first]
+            shows = {
+                "form": index["forms"][form],
+                "lemma": index["lemmas"][lemma],
+                "code": index["codes"][code],
+                "verbs": [index["verbs"][v] for v in verbs],
+                "preposition": index["preps"][preposition],
+                "meaning": index["meanings"][meaning],
+                "source": (title, date, address),
+                "year": year,
+                "page": text[3],
+            }
+            for field in FIELDS:
+                if shows[field] != facts[field]:
+                    wrong.setdefault(f"{field} differs", []).append(i)
+            problem = _context_error(text, position, facts["form"], paragraph)
+            if problem:
+                wrong.setdefault(f"context {problem}", []).append(i)
+        for problem, numbers in wrong.items():
+            errors.append(
+                f"{corpus}: {problem} in {len(numbers)} examples, first {corpus}-{numbers[0]}"
+            )
+    return errors
+
+
+def load() -> tuple[dict, dict[str, list], dict[str, list[tuple[dict, str]]]]:
+    index = json.loads((DATA / "index.json").read_text(encoding="utf-8"))
+    texts = {
+        c: json.loads((DATA / f"text-{c}.json").read_text(encoding="utf-8"))
+        for c in index["corpus"]
+    }
+    return index, texts, {c: expected(c) for c in index["corpus"]}
 
 
 def main() -> int:
     if sys.platform == "win32":
         sys.stdout.reconfigure(encoding="utf-8")
-    index = json.loads((DATA / "index.json").read_text(encoding="utf-8"))
-    errors: list[str] = []
-    units, adverbs = index["units"], index["adverbs"]
-    for number, corpus in enumerate(index["corpus"]):
-        path = DATA / f"text-{corpus}.json"
-        texts = json.loads(path.read_text(encoding="utf-8"))
-        first = next(i for i, u in enumerate(units) if u[0] == number)
-        expected, paragraphs = _expected(corpus)
-        shown = []
-        for unit, position, lemma, _form, _code in adverbs:
-            if units[unit][0] != number:
-                continue
-            kind, form, own_lemma, code, _flags = texts[unit - first][1][position]
-            if kind != "a" or own_lemma != index["lemmas"][lemma]:
-                errors.append(f"{corpus}: adverb {unit}/{position} points elsewhere")
-            shown.append((_bare(form), own_lemma, code))
-        if sorted(shown) != sorted(expected):
-            missing = len(expected) - len(shown)
-            errors.append(f"{corpus}: adverbs differ from the TEI, {missing} missing")
-        whole = "\n".join(paragraphs)
-        lost = [i for i, t in enumerate(texts) if _shown(t) not in whole]
-        if lost:
-            errors.append(
-                f"{corpus}: {len(lost)} texts not in the TEI, first {lost[0]}"
-            )
-        print(f"OK {corpus}: {len(shown)} adverbs, {len(texts)} texts read")
-    for unit in units:
-        if unit[1] >= len(index["sources"]) or unit[4] >= len(index["meanings"]):
-            errors.append(f"unit {unit} points to a missing entry")
+    index, texts, tei = load()
+    errors = compare(index, texts, tei)
     for error in errors:
         print(f"FEHLER {error}")
     print(
-        f"{'FEHLER' if errors else 'OK'} {len(adverbs)} adverbs, {len(errors)} errors"
+        f"{'FEHLER' if errors else 'OK'} {len(index['adverbs'])} adverbs in "
+        f"{len(tei)} corpora, {len(errors)} errors"
     )
     return 1 if errors else 0
 

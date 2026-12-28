@@ -164,6 +164,15 @@ def main() -> int:
             if path.exists() and not args.force and (pid, dsid) in previous:
                 body = path.read_bytes()
                 fetched = previous[(pid, dsid)]["fetched"]
+                known = previous[(pid, dsid)]
+                if hashlib.sha256(body).hexdigest() != known["sha256"]:
+                    # The old checksum stays, so that a damaged file cannot become valid.
+                    errors.append(
+                        {"pid": pid, "dsid": dsid, "step": "skip", "error": "changed"}
+                    )
+                    print(f"FEHLER {pid} {dsid} differs from its checksum")
+                    manifest.append(known)
+                    continue
                 print(f"SKIP {pid} {dsid} exists")
             else:
                 try:
