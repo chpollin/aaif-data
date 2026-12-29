@@ -356,6 +356,38 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   await slowPage.waitForSelector('.menu:not([hidden])');
   await slowPage.close();
 
+  // A server drops single requests. One failure passes unseen, a lasting one is named and can be repeated.
+  const lossy = await context.newPage();
+  let refusals = 1;
+  await lossy.route('**/text-fraweb.json.gz', (route) => (refusals-- > 0 ? route.abort() : route.continue()));
+  await lossy.goto(base);
+  await lossy.waitForSelector('.menu:not([hidden])', { timeout: 15000 });
+  check('a single lost request is repeated without a message', !(await lossy.locator('.trouble').count()));
+  refusals = Infinity;
+  await lossy.reload();
+  await lossy.waitForSelector('.trouble', { timeout: 15000 });
+  check('missing texts are named', (await lossy.textContent('.trouble')).includes('French web'), await lossy.textContent('.trouble'));
+  check('no line waits for a text that will not come', !(await lossy.locator('.line', { hasText: 'loading' }).count()));
+  check('the counts are complete without the texts', digits(await lossy.textContent('.result-head h1')) === all);
+  await lossy.evaluate(() => { location.hash = '#model'; });
+  await lossy.waitForSelector('.trouble');
+  await lossy.evaluate(() => { location.hash = '#adverbs?language=French&by=target'; });
+  await lossy.waitForSelector('.timeline');
+  await lossy.evaluate(() => { location.hash = '#examples'; });
+  await lossy.waitForSelector('.trouble');
+  refusals = 0;
+  await lossy.click('.trouble button');
+  await lossy.waitForSelector('.menu:not([hidden])', { timeout: 15000 });
+  check('trying again brings the texts and removes the message', !(await lossy.locator('.trouble, .line .pending').count()));
+  await lossy.close();
+
+  // Without JavaScript the page says where the texts and the data are, and nothing seems to load.
+  const plain = await browser.newContext({ javaScriptEnabled: false });
+  const bare = await plain.newPage();
+  await bare.goto(base);
+  check('without JavaScript the page leads to the texts', await bare.isVisible('.without-script a') && !(await bare.isVisible('main > .notice')));
+  await plain.close();
+
   // A finger that moves over the suggestions scrolls them and selects nothing.
   if (engine === 'chromium') {
     const touch = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });

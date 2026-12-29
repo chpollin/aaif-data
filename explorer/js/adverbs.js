@@ -133,7 +133,7 @@ function profile(entry, query, go) {
   };
   body(ROWS);
   if (!db.textsReady) {
-    const stop = onTexts(() => { if (!grid.isConnected) stop(); else if (db.textsReady) { stop(); body(ROWS); } });
+    const stop = onTexts(() => { if (!grid.isConnected || db.textsReady) stop(); if (grid.isConnected && db.textsSettled) body(ROWS); });
   }
 
   const dated = hits.map((i) => source(db.unitOf[i]).year).filter((y) => y > 0);

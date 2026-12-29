@@ -1,6 +1,6 @@
 // The annotation categories, explained on one fully glossed example and on real examples per value.
 import { CORPUS_NAMES, LANGUAGES, MEANINGS, db, everything, onTexts, valueLabel, plainText } from './data.js';
-import { fmt, glossed, h, hideTip, href, phrase, reference } from './ui.js';
+import { fmt, glossed, h, hideTip, href, phrase, reference, textTrouble } from './ui.js';
 
 const SECTIONS = [
   ['target', 'What the adverb modifies', 'The part of the sentence the adverb relates to. An adverb that modifies verb and subject describes both the action and the one who acts.'],
@@ -52,9 +52,9 @@ function exampleFor(key, value, recent) {
 export function show(root, query, go) {
   hideTip();
   if (!db.textsReady) {
-    root.replaceChildren(h('p', { class: 'notice', role: 'status' }, 'Loading the examples.'));
+    root.replaceChildren(textTrouble() ?? h('p', { class: 'notice', role: 'status' }, 'Loading the examples.'));
     const stop = onTexts(() => {
-      if (!db.textsReady) return;
+      if (!db.textsSettled) return;
       stop();
       if (location.hash.startsWith('#model')) show(root, query, go);
     });

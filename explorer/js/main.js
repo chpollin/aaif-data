@@ -11,8 +11,8 @@ const VIEWS = { examples, adverbs, compare, corpora, model };
 const TITLES = { examples: 'Examples', adverbs: 'Adverbs', compare: 'Compare', corpora: 'Corpora', model: 'Annotation' };
 const PLACES_KEPT = 50;
 const main = document.getElementById('main');
-const navigation = [...document.querySelectorAll('.site-head nav a')].filter((a) => a.hash.slice(1) in VIEWS);
-for (const link of navigation) link.dataset.view = link.hash.slice(1);
+// On GAMS "Corpora" and "Annotation" lead to pages of their own. They name in data-view the view that belongs to them.
+const navigation = [...document.querySelectorAll('.site-head nav a')].filter((a) => (a.dataset.view ?? a.hash.slice(1)) in VIEWS);
 let current;
 
 // Every history entry keeps its place, so going back or reloading returns to the line one came from.
@@ -58,8 +58,9 @@ function render() {
   document.title = `${words ? `${words} | ` : ''}${TITLES[view]} | Adjective-Adverb Interfaces in Romance`;
   document.body.dataset.view = view;
   for (const link of navigation) {
-    const here = link.dataset.view === view;
-    if (here) { link.setAttribute('aria-current', 'page'); link.hash = location.hash || view; } else link.removeAttribute('aria-current');
+    if ((link.dataset.view ?? link.hash.slice(1).split('?')[0]) !== view) { link.removeAttribute('aria-current'); continue; }
+    link.setAttribute('aria-current', 'page');
+    if (!link.dataset.view) link.hash = location.hash || view;
   }
   if (kept) scrollTo(0, kept.y);
   else if (current && current !== view) scrollTo(0, 0);

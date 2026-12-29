@@ -2,7 +2,9 @@
 import { COLLECTED, CORPUS_NAMES, CORPUS_ORDER, EPOCHS, db, everything } from './data.js';
 import { copyButton, dot, examplesLabel, fmt, h, hideTip, href, rove } from './ui.js';
 
-const FILES = 'https://github.com/chpollin/aaif-data/raw/main/data';
+// Inside the pages of GAMS the files are those of the object itself, elsewhere those of the archive.
+const ON_GAMS = new URL('../..', import.meta.url).pathname === '/aaif/';
+const ARCHIVE = 'https://github.com/chpollin/aaif-data/raw/main/data';
 const PARAGRAPH = 380;
 
 /** The descriptions are one long paragraph in the TEI. They break at the end of a sentence here. */
@@ -30,7 +32,10 @@ export function show(root, query) {
   const corpus = db.corpus.indexOf(key);
   const meta = db.meta[corpus];
   const max = Math.max(...total[corpus]);
-  const file = (folder, suffix, text) => h('li', {}, h('a', { href: `${FILES}/${folder}/o-aaif.${key}${suffix}` }, text));
+  const file = (address, text) => h('li', {}, h('a', { href: address }, text));
+  const files = ON_GAMS
+    ? [file(`/o:aaif.${key}`, 'Sources and complete text'), file(`/o:aaif.${key}/TEI_SOURCE`, 'Examples in TEI'), file(`/o:aaif.${key}.bibl/TEI_SOURCE`, 'Bibliography in TEI'), file(`/o:aaif.${key}/RDF`, 'Examples in RDF')]
+    : [file(`${ARCHIVE}/tei/o-aaif.${key}.TEI_SOURCE.xml`, 'Examples in TEI'), file(`${ARCHIVE}/tei/o-aaif.${key}.bibl.TEI_SOURCE.xml`, 'Bibliography in TEI'), file(`${ARCHIVE}/rdf/o-aaif.${key}.RDF.rdf`, 'Examples in RDF')];
   root.replaceChildren(h('div', { class: 'with-side' },
     h('aside', { class: 'side', 'aria-label': 'Corpora' }, list),
     h('div', { class: 'work corpus' },
@@ -44,7 +49,6 @@ export function show(root, query) {
         h('div', { class: 'reading' }, h('h2', {}, meta.title), paragraphs(meta.note).map((p) => h('p', {}, p))),
         h('div', { class: 'aside' },
           h('h2', {}, 'Cite'), h('p', {}, meta.citation), copyButton('Copy the citation', () => meta.citation),
-          h('h2', {}, 'Files'), h('ul', { role: 'list' },
-            file('tei', '.TEI_SOURCE.xml', 'Examples in TEI'), file('tei', '.bibl.TEI_SOURCE.xml', 'Bibliography in TEI'), file('rdf', '.RDF.rdf', 'Examples in RDF')))))));
+          h('h2', {}, ON_GAMS ? 'Text and files' : 'Files'), h('ul', { role: 'list' }, files))))));
   if (inList) root.querySelector('.lemmas [aria-current]').focus();
 }

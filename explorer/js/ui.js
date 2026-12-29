@@ -1,6 +1,6 @@
 // Small shared building blocks: elements, links, active filters, the dots, one example with its gloss.
 import {
-  CATEGORY_KEYS, CORPUS_NAMES, EPOCHS, LIST_KEYS, WORD_KEYS, db, exampleId, gloss, needles, plainText, regionName, searchable, source, valueLabel,
+  CATEGORY_KEYS, CORPUS_NAMES, EPOCHS, LIST_KEYS, WORD_KEYS, db, exampleId, gloss, loadTexts, needles, plainText, regionName, searchable, source, valueLabel,
 } from './data.js';
 
 const number = new Intl.NumberFormat('en');
@@ -104,6 +104,17 @@ export function nothingIn(keys) {
   return keys.length > 3 ? `Nothing found in the other ${keys.length} corpora.` : `Nothing found in ${keys.map((k) => CORPUS_NAMES[k]).join(', ')}.`;
 }
 
+/** Says which texts did not arrive and what does not work without them. Empty when all are here. */
+export function textTrouble() {
+  if (!db.textsSettled || db.textsReady) return null;
+  const again = h('button', { type: 'button', class: 'button', onclick: () => {
+    again.textContent = 'Loading';
+    loadTexts(db.textsMissing);
+  } }, 'Try again');
+  return h('div', { class: 'notice trouble', role: 'alert' },
+    h('p', {}, `The texts of ${new Intl.ListFormat('en').format(db.textsMissing.map((k) => CORPUS_NAMES[k]))} could not be loaded. Counts and filters are complete, but these examples cannot be read, searched for words or saved.`), again);
+}
+
 /** Tells a screen reader what changed, without moving the focus. */
 export function announce(text) {
   let box = document.getElementById('announcer');
@@ -176,7 +187,7 @@ const CLASS_NAMES = { a: 'w-adverb', v: 'w-verb', s: 'w-subject', p: 'w-prep', t
 /** The syntagm as running text with coloured words, used where a full gloss would be too much. */
 export function phrase(i) {
   const text = db.texts[db.unitOf[i]];
-  if (!text) return h('span', { class: 'pending' }, '…');
+  if (!text) return h('span', { class: 'pending' }, db.textsSettled ? 'text not loaded' : '…');
   return h('span', { class: 'phrase' }, text[1].map((s, at) => (typeof s === 'string' ? s
     : s[1] && h('span', { class: at === db.position[i] ? 'w-adverb' : s[0] === 'v' ? 'w-verb' : s[0] === 'p' ? 'w-prep' : null }, s[1]))));
 }

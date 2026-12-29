@@ -91,7 +91,7 @@ export function needles(text, whole) {
   return [...forms].map((n) => (whole ? ` ${n} ` : n));
 }
 
-export const db = { ready: false, textsReady: false };
+export const db = { ready: false, textsReady: false, textsMissing: [] };
 // The bibliographies name regions in the language of the source.
 const REGION_NAMES = {
   España: 'Spain', México: 'Mexico', Perú: 'Peru', Panamá: 'Panama', 'República Dominicana': 'Dominican Republic',
@@ -104,6 +104,7 @@ export const regionName = (region) => (region === AMERICA ? 'Spanish America, al
 
 // Relative to this module, so the interface also works inside a page at another address.
 const DATA = new URL('../data/', import.meta.url);
+const ATTEMPTS = 3;
 const listeners = new Set();
 export const onTexts = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
@@ -111,7 +112,7 @@ export const onTexts = (fn) => { listeners.add(fn); return () => listeners.delet
  * Reads a packed file. GAMS sends files as they are, so the data are packed by 05_explorer.py. A server
  * that announces the packing lets the browser unpack it, therefore the first bytes decide.
  */
-async function json(name) {
+async function read(name) {
   // The browser asks whether a file has changed instead of using an old copy unseen.
   const response = await fetch(new URL(`${name}.gz`, DATA), { cache: 'no-cache' });
   if (!response.ok) throw new Error(`${name} answered ${response.status}`);
@@ -121,10 +122,24 @@ async function json(name) {
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
 }
 
+/** A file that does not arrive is asked for again, because a busy server drops single requests. */
+async function json(name) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await read(name);
+    } catch (error) {
+      if (attempt === ATTEMPTS) throw error;
+      await new Promise((done) => { setTimeout(done, attempt * 400); });
+    }
+  }
+}
+
 let meta;
 /** Names of the corpora and categories. The text page of a corpus on GAMS needs nothing else. */
 export async function loadCategories() {
   meta ??= json('corpora.json');
+  // A failed attempt is forgotten, so that the next word a reader selects tries again.
+  meta.catch(() => { meta = undefined; });
   const { corpora, categories } = await meta;
   Object.assign(db, { meta: corpora, categories, category: Object.fromEntries(categories.map((c) => [c.key, c])) });
 }
@@ -168,17 +183,21 @@ export async function load() {
   loadTexts();
 }
 
-async function loadTexts() {
-  await Promise.all(db.corpus.map(async (key, corpus) => {
+/** Loads the example texts of all corpora, or again those that did not arrive. */
+export async function loadTexts(keys = db.corpus) {
+  db.textsMissing = [];
+  db.textsSettled = false;
+  await Promise.all(keys.map(async (key) => {
     try {
       const texts = await json(`text-${key}.json`);
-      texts.forEach((t, i) => { db.texts[db.offsets[corpus] + i] = t; });
-    } catch (error) {
-      db.textError = `The example texts of ${CORPUS_NAMES[key]} could not be loaded (${error.message}).`;
+      const from = db.offsets[db.corpus.indexOf(key)];
+      texts.forEach((t, i) => { db.texts[from + i] = t; db.folded[from + i] = undefined; });
+    } catch {
+      db.textsMissing.push(key);
     }
     listeners.forEach((fn) => fn());
   }));
-  db.textsReady = !db.textError;
+  db.textsReady = !db.textsMissing.length;
   db.textsSettled = true;
   listeners.forEach((fn) => fn());
   prepareSearch();

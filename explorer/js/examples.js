@@ -4,7 +4,7 @@ import {
   featuresOf, meaningOf, onTexts, order, plainText, regionName, run, source, valueLabel, verbsOf, yearLabel,
 } from './data.js';
 import {
-  announce, chips, citation, conditions, copyButton, dot, download, exampleLink, examplesLabel, filtersOf, fmt, glossed, h, hideTip, href, marked, nothingIn, reference,
+  announce, chips, citation, conditions, copyButton, dot, download, exampleLink, examplesLabel, filtersOf, fmt, glossed, h, hideTip, href, marked, nothingIn, reference, textTrouble,
 } from './ui.js';
 
 const PAGE = 60;
@@ -77,6 +77,7 @@ function build(root, go) {
   const lead = h('p', { class: 'lead' }, 'Adjectives also serve as adverbs, as in ', h('i', {}, 'parler haut'), ' or ', h('i', {}, 'hablar claro'),
     '. Nine annotated corpora show how, from Early Latin to the French of web forums. Each annotated adverb counts as one example, among them adverbs with a suffix such as ', h('i', {}, 'claramente'), '.');
   const empty = h('div', { class: 'notice' });
+  const trouble = h('div');
   const after = h('p', { class: 'notice' });
   const filterToggle = h('button', { type: 'button', class: 'button filter-toggle', 'aria-expanded': 'false', onclick: () => {
     v.shell.classList.toggle('filters-open');
@@ -96,7 +97,7 @@ function build(root, go) {
   v.shell = h('div', { class: 'with-side' },
     h('button', { type: 'button', class: 'skip', onclick: () => lines.querySelector('.line[tabindex="0"]')?.focus() }, 'Skip to the examples'),
     h('aside', { class: 'side', 'aria-label': 'Filters' }, facets.map((f) => f.node)),
-    h('div', { class: 'work' }, head, lead, pattern, matrix.node, empty, lines, after, more));
+    h('div', { class: 'work' }, head, lead, pattern, matrix.node, trouble, empty, lines, after, more));
   root.replaceChildren(v.shell);
 
   function addLines(from) {
@@ -109,7 +110,7 @@ function build(root, go) {
   /** Texts arrive corpus by corpus. Lines that waited for theirs are completed where they stand. */
   function fillLines() {
     [...lines.children].forEach((item) => {
-      if (!item.querySelector('.pending') || !db.texts[db.unitOf[item.example]]) return;
+      if (!item.querySelector('.pending') || !(db.texts[db.unitOf[item.example]] || db.textsSettled)) return;
       const focused = item.contains(document.activeElement);
       const { tabIndex } = item.querySelector('.line');
       const full = lineItem(item.example, v);
@@ -169,7 +170,8 @@ function build(root, go) {
     lines.replaceChildren();
     addLines(0);
     empty.hidden = waiting || v.ordered.length > 0;
-    empty.replaceChildren(...(empty.hidden ? [] : db.textError && query.text ? [db.textError] : explainEmpty(query)));
+    empty.replaceChildren(...(empty.hidden ? [] : explainEmpty(query)));
+    trouble.replaceChildren(...[textTrouble()].filter(Boolean));
     after.hidden = !query.example || !v.ordered.length;
     if (!after.hidden) after.replaceChildren(...moreLike(v.ordered[0]));
     const open = query.example ? v.ordered[0] : kept?.open;
@@ -183,6 +185,7 @@ function build(root, go) {
   onTexts(() => {
     if (!v.shell.isConnected) return;
     save.update();
+    trouble.replaceChildren(...[textTrouble()].filter(Boolean));
     const settledSearch = v.query.text && db.textsSettled;
     if (settledSearch || (v.query.example && !v.open)) v.update(v.query, place()); else fillLines();
     if (['before', 'after'].includes(v.query.order) && db.textsSettled) v.update(v.query, place());
@@ -516,7 +519,7 @@ function lineItem(i, v) {
     line.append(
       h('span', { class: `before${before.reduce((n, [text]) => n + text.length, 0) > PHONE_CHARS ? ' long' : ''}` }, h('span', {}, paint(before))),
       h('span', { class: 'after' }, h('b', { class: 'w-adverb' }, word || db.lemmas[db.lemmaOf[i]]), ...paint(after)));
-  } else line.append(h('span', { class: 'before pending' }, 'loading'), h('span', { class: 'after' }, db.lemmas[db.lemmaOf[i]]));
+  } else line.append(h('span', { class: 'before pending' }, h('span', {}, db.textsSettled ? 'text not loaded ' : 'loading ')), h('span', { class: 'after' }, db.lemmas[db.lemmaOf[i]]));
   const item = h('li', {}, line);
   item.example = i;
   // Marking text with the mouse is reading, only a plain click opens the example.
