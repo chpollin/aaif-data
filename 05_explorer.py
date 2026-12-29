@@ -146,10 +146,21 @@ def _sources(path: Path, corpus: str) -> dict[str, list]:
     return sources
 
 
+def _identifier(sources: dict[str, list], key: str) -> str:
+    """Identifier of the record a reference means, or the reference as it stands.
+
+    Some references of Fr_A_Web have remnants after the identifier, and two of Lt_P_aaif
+    differ from it in a capital letter.
+    """
+    for candidate in (key, key.partition(" ")[0]):
+        if candidate in sources:
+            return candidate
+    same = [known for known in sources if known.lower() == key.lower()]
+    return same[0] if len(same) == 1 else key
+
+
 def _source(sources: dict[str, list], key: str) -> list:
-    """Record of a reference. Some references of Fr_A_Web have remnants after the identifier."""
-    record = sources.get(key) or sources.get(key.partition(" ")[0])
-    return record or [
+    return sources.get(key) or [
         "",
         f"{key}, not in the list of sources" if key else "",
         "",
@@ -328,7 +339,7 @@ def main() -> int:
                 if node.get("type") != "bibliography":
                     continue
                 if node.find(f".//{TEI}w") is None:
-                    source = _text(node)
+                    source = _identifier(sources, _text(node))
                     continue
                 # One example stands where its reference should be, so its source is unknown.
                 source = ""

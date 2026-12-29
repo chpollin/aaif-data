@@ -97,7 +97,14 @@ def _bibliography(corpus: str) -> dict[str, tuple]:
 
 def _source(records: dict[str, tuple], key: str) -> tuple:
     unknown = key and key + ", not in the list of sources"
-    return records.get(key) or records.get(key.split(" ")[0]) or (unknown, "", "", "")
+    # Two references of Lt_P_aaif differ from the identifier in a capital letter.
+    folded = {known.lower(): record for known, record in records.items()}
+    return (
+        records.get(key)
+        or records.get(key.split(" ")[0])
+        or folded.get(key.lower())
+        or (unknown, "", "", "")
+    )
 
 
 def _year(date: str) -> int | None:
