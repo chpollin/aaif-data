@@ -6,7 +6,7 @@ project:
 status: draft
 language: en
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-30
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.6)
 method:
@@ -21,7 +21,7 @@ related: [specification.md, data.md, annotation-model.md, testing.md, journal.md
 
 # Interface design
 
-`explorer/` is a static research interface over all annotated examples. It is a named variant beside the published profile view in `docs/` and waits for the operator's review. It has no build step, loads packed JSON written by `05_explorer.py` from the TEI and keeps its whole state in the address, so that a selection can be linked and cited. Copied references and exports contain the address the interface is opened at, so they can be cited only once it has a public one. A copy is prepared for the pages of GAMS, whose stylesheets are in `ZIMLAB/aaif`, and is not deployed. The interface is developed only here, the copy is written by `local-test-build/sync_explorer.py` there.
+`explorer/` is a static research interface over all annotated examples. It is a named variant beside the published profile view in `docs/` and waits for the operator's review. It has no build step, loads packed JSON written by `05_explorer.py` from the TEI and keeps its whole state in the address, so that a selection can be linked and cited. Copied references and exports contain the address the interface is opened at, so they can be cited only once it has a public one. A copy is prepared for the pages of GAMS, whose stylesheets are in `ZIMLAB/aaif`, and is not deployed. On GAMS the files of a corpus link to the datastreams of its object, elsewhere to this archive. A navigation link with `data-view` is marked when its view is shown. The interface is developed only here, the copy is written by `local-test-build/sync_explorer.py` there.
 
 ## Views and their questions
 
@@ -45,10 +45,11 @@ Counts of a value, a verb or a corpus with a period lead to the examples they co
 - Regions are a filter of their own. They come from the bibliographies in the language of the source and are shown in English. "Spanish America, all" combines every Spanish example from outside Spain, because these are spread over three corpora and many countries. Cities carry their country.
 - An address with a value that does not exist is not answered with an empty list. The interface says which value it left out.
 - The data files are packed with gzip and unpacked in the browser, because GAMS serves files without compression. A small file with the first examples is loaded before the others, so that the first lines stand early.
+- A file that does not arrive is asked for up to three times. If it still fails, a notice names the corpora whose texts are missing and offers to try again, and everything else stays usable. Without JavaScript the page says that the search needs it and names the address of the data.
 - The start order "Corpora in turn" takes one example from each corpus after the other, so that the first screen shows every language.
 - The head of the list with the conditions stays in view while scrolling. A filter value that does not occur under the other filters is hidden.
 - Going back restores the opened example and its place. Every example has an address made of its corpus and the number of its adverb there, which the export lists as well. The address holds as long as the archived TEI of the corpus does not change.
-- On a phone the fields for verb and adverb stand above the examples, and one button opens the other fields, the dots and the filters. The name of each corpus stands above its dots there, so that all periods fit the width.
+- On a phone the fields for verb and adverb stand above the examples, and one button opens the other fields, the dots and the filters. The name of each corpus stands above its dots there, so that all periods fit the width. The navigation takes two rows when the pages of GAMS add a sixth entry.
 - The heading of the start view speaks of adverbs based on adjectives, because the corpora also hold adverbs with a suffix. A few annotated nouns and other forms are the exception. Each annotated adverb counts as one example, so a passage with two coordinated adverbs counts twice.
 - An example line names its corpus, because one language can come from up to three corpora, and for Spanish the region. With a single corpus selected it names only the region. The opened example always names the corpus.
 - The Annotation view explains each value in one line, condensed from the annotation model, except derived forms and genders, which their names explain. The explanations and the chosen examples were written by an agent and are a proposal until a linguist has checked them (2026-12-28), which the view states.

@@ -6,7 +6,7 @@ project:
 status: draft
 language: en
 created: 2026-09-24
-updated: 2026-12-28
+updated: 2026-12-30
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
@@ -177,7 +177,7 @@ These properties were found by `02_analyze.py` or by the check named with the pr
 - Single examples are identical in text, annotation and source.
 - Single sources have no usable date. The Fr_A_Web bibliography contains empty dates and typing errors such as `17.6.014`, `18.8.82015` and `12.10.2105`, and the bibliographies of Fr_A_DHAA and Lt_P_aaif contain empty dates. Found while preparing the search interface on 2026-12-28.
 - Lemma IRIs carry no language, so lemmas of equal spelling in different languages share one node, for example Spanish and Portuguese `alto`. The project publications define a lemma as a normalised form within one language and describe cross-language lemma search only for identically spelled prepositions such as `de`, so the shared node is a side effect of the IRI pattern. The search matches lemma text and is not affected. Lemmas with spaces give invalid IRIs, among them multi-word verb lemmas in Ro_ADP_aaif and trailing spaces in Fr_A_DHAA. One Romanian lemma contains a remnant of the Word bracket notation.
-- In the Fr_A_Web bibliography some `xml:id` values carry trailing URLs, dates or text, so they are not valid XML names and do not match the references in the corpus. Lt_P_aaif contains two undefined references to Latin works (`Cic.Catil.`, `Suet.Galba.`).
+- In the Fr_A_Web bibliography some `xml:id` values carry trailing URLs, dates or text, so they are not valid XML names and do not match the references in the corpus. Lt_P_aaif contains two undefined references to Latin works, which differ from their records only in a capital letter (`Cic.Catil.` for `Cic.catil.`, `Suet.Galba.` for `Suet.galba.`). The search interface resolves them.
 - The attribution target verb and subject, a distinct and searchable value according to the annotation model and the manual, is written to the RDF as `aaif:Verb`. The search form offers `aaif:VerbSubject`, which neither the archived RDF nor the live triple store contains, so a search for it finds nothing, and a search for the target verb also returns every verb-and-subject case, in all corpora ([annotation-model.md](annotation-model.md#unresolved-phenomena)).
 - In Lt_P_aaif some annotated words, among them adverbs, prepositions and overt and hidden verbs, stand outside the syntagm and are missing from the RDF. In Sp_AP_Cordiam one example was entered in the bibliography paragraph style, so its text and syntagm stand in `ab[@type='bibliography']`, its reference is undefined and it has no RDF.
 - The stated number of tagged adverbs in the header matches the TEI only in Sp_A_CDH and differs strongly in Fr_A_DHAA, Lt_P_aaif and Ro_ADP_aaif. The stated token count is a round placeholder in most headers and does not match the `all_words` sums.

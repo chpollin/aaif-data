@@ -8,7 +8,7 @@ method:
   url: https://dhcraft.org/Promptotyping/
 status: draft
 created: 2026-09-24
-updated: 2026-12-28
+updated: 2026-12-30
 template:
   name: Vorlage Domänenwissen
   version: 0.3
@@ -128,7 +128,7 @@ Inflection values, the six semantic classes, the syntactic constructions, the wo
 
 - The attribution target verb and subject (code `s`) becomes `aaif:Verb` in the RDF (lines 580–582). The manual defines `s` as "Verb and Subject", the model description treats it as a distinct value that the search interface offers, the display of the website labels it "Verb Subject" and the search form sends `aaif:VerbSubject`. Neither the archived RDF nor the live triple store contains that value, so the search for it finds nothing and the search for verb returns both groups. This is a defect of the transformation.
 - `w` elements outside a syntagm are not transformed. In Lt_P_aaif some annotated words stand directly in `s`, among them hidden verbs, so their annotation is missing from the RDF. In Sp_AP_Cordiam one example was entered in the bibliography paragraph style, so its syntagm stands in `ab[@type='bibliography']` and has no RDF.
-- Codes without mapping produce no triple. The structure `O` is defined in the manual as "other" and used in Ro_ADP_aaif, but the transformation has no branch for it. The Fr_A_DHAA verb code `x` is documented in neither the manual, the model description nor the publications, which describe the DHAA verbs only as transitive, intransitive or reflexive. Single malformed codes in It_A_aaif, Pt_APM_DeG, Sp_AP_Cordiam and Ro_ADP_aaif are affected as well.
+- Codes without mapping produce no triple. The structure `O` is defined in the manual as "other" and used in Ro_ADP_aaif, but the transformation has no branch for it. The Fr_A_DHAA verb code `x` is documented in neither the manual, the model description nor the publications, which describe the DHAA verbs only as transitive, intransitive or reflexive. The corpus has only this code and `r` for reflexive, so `x` probably marks every other verb (inference). Single malformed codes in It_A_aaif, Pt_APM_DeG, Sp_AP_Cordiam and Ro_ADP_aaif are affected as well.
 - The contraction of prepositions is read from empty content in the RDF and from `@function` on the website, and the two disagree for some Romanian prepositions.
 - The ODD removes `@rend` from `w`, on which the transformation relies for null subjects and elided verbs.
 - The Latin corpus is absent from the description. Its adverbs mostly carry the inflection code `n` (neuter singular), which the description restricts to Romanian, while its header declares it.

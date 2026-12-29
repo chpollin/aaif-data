@@ -12,7 +12,7 @@ template:
   url: https://dhcraft.org/Promptotyping/templates/testing.md
 status: draft
 created: 2026-09-24
-updated: 2026-12-28
+updated: 2026-12-30
 language: en
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
@@ -60,7 +60,7 @@ The checks establish that the archive is a faithful copy of GAMS and describe ho
 - Which transformation produced the RDF? `local-test-build/tordf_check.py` in `ZIMLAB/aaif` runs `aaif-TORDF.xsl` with SaxonC on the archived TEI and compares the result with the archived RDF as sets of triples, entry numbers by rank. Automatic, on demand.
 - Are the findings true? The findings in [data.md](data.md#known-properties) were checked against examples in the TEI and RDF before they entered it. The missing word nodes of Lt_P_aaif and Sp_AP_Cordiam were traced to the passages behind them. Contextual.
 - Does the search interface show what the TEI holds? `06_check_explorer.py` reads the TEI with a traversal of its own and compares every adverb in the order of the text, with written form, lemma, code, verbs, preposition, meaning, source, year, region, page and context. The author and the text type of a source are not compared. `tests/explorer_data_damage.py` damages each of these kinds of data in memory and expects an error for each. Both passed on 2026-12-28. Automatic, runs offline.
-- Does the interface keep what its numbers promise? `tests/explorer_ui.cjs` compares filter counts, profile counts and shares with the examples they lead to, for two filters also as they stand on the screen. It takes all category values and the most frequent words under selections of every kind, among them a written form and a linked example, adverb profiles in every language and every category of the comparison. It also covers keyboard and touch use, going back, conditions and their removal, empty results, unknown values in an address, export, example links, slow loading, page width at five sizes, the rules of axe-core and requests to other servers. It passed on 2026-12-28 in Chromium, Firefox and WebKit. Not covered are the copied references, whether the orders sort correctly, and the numbers in the views Corpora and Annotation. Touch is tried only in Chromium. Automatic, needs Playwright, axe-core and a local server.
+- Does the interface keep what its numbers promise? `tests/explorer_ui.cjs` compares filter counts, profile counts and shares with the examples they lead to, for two filters also as they stand on the screen. It takes all category values and the most frequent words under selections of every kind, among them a written form and a linked example, adverb profiles in every language and every category of the comparison. It also covers keyboard and touch use, going back, conditions and their removal, empty results, unknown values in an address, export, example links, slow loading, a single lost request, files that never arrive with the notice and the second attempt, the page without JavaScript, page width at five sizes, the rules of axe-core with the target size of WCAG 2.2, and requests to other servers. It passed on 2026-12-30 in Chromium, Firefox and WebKit. Not covered are the copied references, whether the orders sort correctly, and the numbers in the views Corpora and Annotation. Touch is tried only in Chromium. Automatic, needs Playwright, axe-core and a local server.
 
 ## What is deliberately not checked
 
