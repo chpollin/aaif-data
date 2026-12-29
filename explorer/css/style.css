@@ -245,6 +245,7 @@
   .periods .when { font-size: var(--small); color: var(--muted); }
   .columns { display: grid; grid-template-columns: minmax(0, 78ch) minmax(14rem, 20rem); gap: 1.5rem 3rem; }
   .corpus :is(.reading, .aside) p { margin-block: 0.35rem 0.75rem; }
+  .corpus .aside li { padding-block: 0.15rem; }
   .aside :is(p, li) { font-size: var(--small); overflow-wrap: anywhere; }
   .aside h2:not(:first-child) { margin-block-start: 1.5rem; }
 

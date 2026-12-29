@@ -322,7 +322,7 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
         check(`every dot stands below its period at ${width} px`, shifted === 0, shifted);
       }
       if (width === 1280 || width === 360) {
-        const rules = await page.evaluate(() => axe.run(document, { resultTypes: ['violations'] }).then((r) => r.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.nodes[0].target}`)));
+        const rules = await page.evaluate(() => axe.run(document, { resultTypes: ['violations'], rules: { 'target-size': { enabled: true } } }).then((r) => r.violations.map((v) => `${v.id} (${v.nodes.length}) ${v.nodes[0].target}`)));
         check(`${hash} accessibility at ${width} px`, !rules.length, rules.join(' | '));
       }
       if (hash === '#adverbs') check(`the language can be chosen at ${width} px`, await page.isVisible('.lemma-side select'));
