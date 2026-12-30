@@ -16,7 +16,8 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   const browser = await playwright[engine].launch();
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', acceptDownloads: true });
   const page = await context.newPage();
-  page.setDefaultTimeout(5000);
+  // WebKit needs several seconds for the first page when memory is short. No test measures speed.
+  page.setDefaultTimeout(20000);
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));

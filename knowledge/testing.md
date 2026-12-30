@@ -83,3 +83,5 @@ node tests/explorer_ui.cjs chromium http://127.0.0.1:8000/ # interface, served f
 ```
 
 `03_verify.py` exits with 0 only when every file is unchanged. `02_analyze.py` exits with 0 when every file could be parsed. Its warnings are findings about the data and do not change the exit code.
+
+`tests/explorer_ui.cjs` waits a fixed short time after each step. On 2026-12-30 WebKit failed three times while about 1 GB of memory was free, each time at a different place, and passed with the same files when about 7 GB were free. A failure on a loaded machine is therefore repeated alone before it counts. Waiting for the result of a step instead of a time would remove this. The test for a lost request was tried on a copy that asks only once, and it stopped there with the message about the missing texts.

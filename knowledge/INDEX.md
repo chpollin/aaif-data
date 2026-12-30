@@ -7,7 +7,7 @@ status: draft
 language: en
 version: 0.1
 created: 2026-09-24
-updated: 2026-12-28
+updated: 2026-12-30
 authors: [Christopher Pollin]
 generated-with: Claude Code (Claude Opus 5.5)
 method:
@@ -45,7 +45,7 @@ Entry point to the knowledge about the archived data of the AAIF database, for r
 | `reports/` | Output of `02_analyze.py`, regenerated and not versioned |
 | `01_fetch.py`, `02_analyze.py`, `03_verify.py` | Retrieval, analysis and checksum verification |
 | `04_export.py`, `docs/` | Counts per corpus and category, and the profile view on GitHub Pages ([specification.md](specification.md#adr-9-derived-counts-and-a-profile-view-on-github-pages)) |
-| `05_explorer.py`, `06_check_explorer.py`, `explorer/`, `tests/` | Search interface over all examples, a variant under review. `explorer/data/` is regenerated and not versioned ([design.md](design.md)) |
+| `05_explorer.py`, `06_check_explorer.py`, `explorer/`, `tests/` | Search interface over all examples, not published and not accepted. `explorer/data/` is regenerated and not versioned ([design.md](design.md)) |
 
 ## Reading paths
 
