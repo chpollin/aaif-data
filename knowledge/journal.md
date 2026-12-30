@@ -25,16 +25,14 @@ This journal is the curated backward-looking provenance index of the archive. Cu
 
 ## Open
 
-- Questions for the linguists of the Department of Romance Studies, written out as an enclosure in `ZIMLAB/aaif` (`knowledge/questions-romance-studies.md`) and not sent. Are the explanations and chosen examples of the Annotation view correct, what does the verb code `x` of Fr_A_DHAA mean, are round years such as 1100 and 1200 exact dates, and should the doubts recorded in `note` be visible? Do the examples from the USA belong under "Spanish America, all", and are values that a header does not list mistakes?
-- Before the texts are published, the terms of Frantext, CDH, CORDIAM and the web sources and the first names spoken in the Brazilian interviews have to be considered.
-- The defects of the TEI have not been reported to the data owners, among them the wrong addresses in four suggested citations.
-- The interface numbers the examples itself and does not name the entry in the published RDF, so a citation cannot be matched with it. Whether that is needed is not decided.
-- The Brazilian corpus separates spoken and written text, which its header names as a purpose. The interface data hold the text type, no view uses it.
-- Whether the copy for GAMS is deployed is decided in `ZIMLAB/aaif`.
-- No linguist has worked with the interface on a research question of their own.
+Open points of the archive and its interface. Delivery to GAMS, the rights of the example texts, the questions to the Department of Romance Studies and the next steps are in `knowledge/plan.md` of `ZIMLAB/aaif`.
+
+- The operator has not decided whether the interface in `explorer/` is accepted and where it is published. On GitHub Pages it would offer the example texts in prepared form, which goes beyond [ADR-9](specification.md#adr-9-derived-counts-and-a-profile-view-on-github-pages) and would need `explorer/data/` in Git or in a build.
 - Requirements 6 to 9 in [specification.md](specification.md#search-interface) are a proposal and wait for the operator.
-- The assessment in [data.md](data.md#what-the-data-support) has not been read by the linguists of the Department of Romance Studies.
-- Decision of the operator on the interface in `explorer/`, described in [design.md](design.md). Publishing it would put the example texts on GitHub Pages in prepared form, which goes beyond the aggregated counts of [ADR-9](specification.md#adr-9-derived-counts-and-a-profile-view-on-github-pages), and would require `explorer/data/` to be versioned or built by a GitHub Action.
+- The defects of the TEI have not been reported to the data owners, among them the exchanged years and the wrong addresses in four suggested citations.
+- No linguist has worked with the interface or read the assessment in [data.md](data.md#what-the-data-support).
+- The Brazilian corpus separates spoken and written text, and the former search could filter by it. The interface data hold the text type, no view uses it.
+- The interface numbers the examples itself and does not name the entry in the published RDF, so a citation cannot be matched with it.
 
 ## Entries
 
@@ -45,6 +43,7 @@ This journal is the curated backward-looking provenance index of the archive. Cu
 - Corrected: files are asked for again, missing texts are named with a button to try again, the file links of a corpus are large enough to be touched, and six navigation entries fit a phone ([design.md](design.md#decisions)).
 - Corrected as well: the two references of Lt_P_aaif that differ from their record in a capital letter were shown as unknown and undated. They are resolved now, so every Latin example has author, title and period. `06_check_explorer.py` reported the six examples against the changed data before it was given the same rule.
 - Confirmed: examples, lemmas and used sources per corpus, counted again from the TEI by a separate script, equal the numbers on the pages.
+- Found in the bibliographies and recorded in [data.md](data.md#known-properties): exchanged years, old texts dated by a modern edition and syntagms that stand in two corpora. The interface shows the first beside the date and warns of the second at the periods.
 - Evidence: `03_verify.py`, `06_check_explorer.py`, `tests/explorer_data_damage.py` and `tests/explorer_ui.cjs` in Chromium, Firefox and WebKit.
 
 ### 2026-12-28 Curation of all documents with an independent review
