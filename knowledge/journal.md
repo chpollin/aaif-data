@@ -11,7 +11,7 @@ language: en
 created: 2026-09-24
 updated: 2026-12-30
 authors: [Christopher Pollin]
-generated-with: Claude Code (Claude Opus 5.5)
+generated-with: Claude Code (Claude Opus 5.6)
 template:
   name: Vorlage Journal
   version: 0.4
@@ -31,10 +31,17 @@ Open points of the archive and its interface. Delivery to GAMS, the rights of th
 - Requirements 6 to 9 in [specification.md](specification.md#search-interface) are a proposal and wait for the operator.
 - The defects of the TEI have not been reported to the data owners, among them the exchanged years and the wrong addresses in four suggested citations.
 - No linguist has worked with the interface or read the assessment in [data.md](data.md#what-the-data-support).
-- The Brazilian corpus separates spoken and written text, and the former search could filter by it. The interface data hold the text type, no view uses it.
 - The interface numbers the examples itself and does not name the entry in the published RDF, so a citation cannot be matched with it.
 
 ## Entries
+
+### 2026-12-30 Independent review and evaluation by agents
+
+- Trigger: a review by an uninvolved agent and an evaluation in which two others answered ten withheld questions ([testing.md](testing.md#evaluation-by-agents)).
+- Found: the interface could say "nothing found" where nothing had been searched or recorded. The comparison counted a word search before the texts had arrived and called a value unrecorded that the corpus uses. Years of modern editions passed for those of the works. Two text fields filled quickly lost one condition, and accents written as separate characters were not found.
+- Corrected: empty results give their reason, doubtful years are marked in list, periods and export, several words in one field are read as several conditions, and the kind of text is a filter ([design.md](design.md#decisions)). Ten more records with the year of a modern edition are in [data.md](data.md#known-properties).
+- Left open: agreement of the subject as a filter and a search for a meaning across languages.
+- Evidence: `06_check_explorer.py`, `tests/explorer_data_damage.py`, `tests/explorer_ui.cjs` and the new `tests/explorer_questions.cjs`.
 
 ### 2026-12-30 Lost requests, narrow screens and the pages of GAMS
 

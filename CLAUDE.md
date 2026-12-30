@@ -49,6 +49,7 @@ uv run 06_check_explorer.py   # compares explorer/data/ with the TEI
 uv run tests/explorer_data_damage.py # expects that check to report damaged data
 python -m http.server -d explorer # local preview of the search interface
 node tests/explorer_ui.cjs chromium http://127.0.0.1:8000/ # browser test, playwright and axe-core through NODE_PATH
+node tests/explorer_questions.cjs http://127.0.0.1:8000/   # answers of the evaluation
 uv run ruff check . && uv run ruff format --check .
 ```
 
