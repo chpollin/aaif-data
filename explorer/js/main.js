@@ -78,12 +78,6 @@ document.addEventListener('click', (event) => {
 addEventListener('scroll', () => { if (entry && places.has(entry)) places.get(entry).y = scrollY; }, { passive: true });
 addEventListener('pagehide', () => { keepPlace(); store.write(places); });
 
-document.addEventListener('keydown', (event) => {
-  if (event.key !== '/' || event.target.closest('input:not([type=checkbox], [type=radio]), select, textarea')) return;
-  const field = document.getElementById('slot-adverb') ?? document.getElementById('lemma-search');
-  if (field) { event.preventDefault(); field.focus(); }
-});
-
 try {
   await load();
   addEventListener('hashchange', render);

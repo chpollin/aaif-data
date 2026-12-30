@@ -47,7 +47,24 @@ FIELDS = (
     "year",
     "region",
     "page",
+    "kind of text",
 )
+# Written out a second time, so that a slip in 05_explorer.py is noticed.
+MODERN_YEARS = [
+    "Dico_fr596",
+    "Dico_fr796",
+    "Dico_fr827",
+    "Dico_fr1044",
+    "Dico_fr1054",
+    "Dico_fr1271",
+    "Dico_fr1431",
+    "Dico_fr1710",
+    "Dico_fr1730",
+    "Dico_fr1978",
+    "Dico_fr1979",
+    "Dico_fr2042",
+    "Dico_fr2634",
+]
 
 
 def _line(text: str) -> str:
@@ -76,23 +93,25 @@ def _root(name: str) -> etree._Element:
 
 
 def _bibliography(corpus: str) -> dict[str, tuple]:
-    """Title, date, address and region per identifier. The author is left out, see `_source`."""
+    """Title, date, address, region and kind of text per identifier. The author is left out, see `_source`."""
     records = {}
     for bibl in _root(f"{corpus}.bibl").iter(f"{TEI}bibl"):
         # Of a repeated field the last one counts, as in the interface.
         values = [
             ([""] + [_line("".join(e.itertext())) for e in bibl.findall(TEI + tag)])[-1]
-            for tag in ("title", "date", "idno", "settlement", "country")
+            for tag in ("title", "date", "idno", "settlement", "country", "term")
         ]
         if bibl.get(XML_ID):
-            title, date, address, city, country = values
+            title, date, address, city, country, kind = values
             start = re.search("https?://", address)
             # What speaks against a date in the bibliography has to stand beside it.
             of_edition = _year(
                 "".join(bibl.xpath("string(t:edition/t:date)", namespaces=NS))
             )
             certain = bibl.xpath("not(t:date[last()]/@cert = 'low')", namespaces=NS)
-            if of_edition and (_year(date) or 0) > of_edition:
+            if bibl.get(XML_ID) in MODERN_YEARS:
+                date += " (probably the year of a modern edition)"
+            elif of_edition and (_year(date) or 0) > of_edition:
                 date += f" (edition dated {of_edition})"
             elif date and not certain:
                 date += " (uncertain)"
@@ -101,6 +120,7 @@ def _bibliography(corpus: str) -> dict[str, tuple]:
                 date,
                 address[start.start() :] if start else address,
                 city or country,
+                "report" if title.startswith("Relato de intera") else kind,
             )
     return records
 
@@ -113,7 +133,7 @@ def _source(records: dict[str, tuple], key: str) -> tuple:
         records.get(key)
         or records.get(key.split(" ")[0])
         or folded.get(key.lower())
-        or (unknown, "", "", "")
+        or (unknown, "", "", "", "")
     )
 
 
@@ -179,6 +199,7 @@ def expected(corpus: str) -> list[tuple[dict, str]]:
                 "year": _year(source[1]),
                 "region": source[3],
                 "page": "" if page is None else _line("".join(page.itertext())),
+                "kind of text": source[4],
             }
             found.append((facts, paragraph))
     return found
@@ -226,9 +247,7 @@ def compare(
         ):
             unit, position, lemma, form, code = adverb
             _corpus, source, verbs, preposition, meaning = units[unit]
-            _author, title, date, year, region, _type, address = index["sources"][
-                source
-            ]
+            _author, title, date, year, region, kind, address = index["sources"][source]
             text = texts[corpus][unit - first]
             shows = {
                 "form": index["forms"][form],
@@ -241,6 +260,7 @@ def compare(
                 "year": year,
                 "region": region,
                 "page": text[3],
+                "kind of text": kind,
             }
             for field in FIELDS:
                 if shows[field] != facts[field]:

@@ -1,6 +1,6 @@
 // Small shared building blocks: elements, links, active filters, the dots, one example with its gloss.
 import {
-  CATEGORY_KEYS, CORPUS_NAMES, EPOCHS, LIST_KEYS, WORD_KEYS, db, exampleId, gloss, loadTexts, needles, plainText, regionName, searchable, source, valueLabel,
+  CATEGORY_KEYS, CORPUS_NAMES, EPOCHS, KINDS, LIST_KEYS, WORD_KEYS, db, exampleId, gloss, loadTexts, needles, plainText, regionName, searchable, source, unrecorded, valueLabel,
 } from './data.js';
 
 const number = new Intl.NumberFormat('en');
@@ -58,6 +58,7 @@ const NAMES = { target: 'target', semantic: 'meaning', structure: 'form', inflec
 
 function conditionLabel(key, value) {
   if (value === '_none') return `${NAMES[key][0].toUpperCase()}${NAMES[key].slice(1)} not recorded`;
+  if (value === '_odd') return `Unclear code for ${NAMES[key]}`;
   if (key === 'target') return TARGETS[value] ?? valueLabel(key, value);
   if (key in YES_NO) return value === YES_NO[key][0] ? YES_NO[key][1] : YES_NO[key][2];
   return valueLabel(key, value);
@@ -74,7 +75,7 @@ export function conditions(query) {
   word('text', `“${query.text}”`, '', { whole: '' });
   word('source', `Source “${query.source}”`, '');
   word('example', 'One linked example', '');
-  for (const key of ['corpus', 'region', ...CATEGORY_KEYS]) {
+  for (const key of ['corpus', 'region', 'kind', ...CATEGORY_KEYS]) {
     for (const value of query[key] ?? []) {
       const label = key === 'corpus' ? CORPUS_NAMES[value] : key === 'region' ? regionName(value) : conditionLabel(key, value);
       out.push({ label, cls: '', rest: { ...query, [key]: query[key].filter((v) => v !== value) } });
@@ -98,21 +99,58 @@ export function chips(query, go, label = (c) => c.label) {
   return conditions(query).map((c) => h('button', { type: 'button', class: `chip ${c.cls}`, 'aria-label': `Remove ${c.label}`, onclick: () => go(c.rest) }, label(c)));
 }
 
-/** Corpora in which a selection has nothing. A long list would say less than its length. */
-export function nothingIn(keys) {
-  if (!keys.length) return '';
-  return keys.length > 3 ? `Nothing found in the other ${keys.length} corpora.` : `Nothing found in ${keys.map((k) => CORPUS_NAMES[k]).join(', ')}.`;
+const list = new Intl.ListFormat('en');
+// A long list would say less than its length.
+const corporaNamed = (keys, many) => (keys.length > 3 ? many : list.format(keys.map((k) => CORPUS_NAMES[k])));
+
+/**
+ * Divides corpora without a hit: `silent` were searched and have nothing. `reasons` names the others, whose
+ * silence says nothing, because the annotators never recorded a condition or the texts did not arrive.
+ */
+export function silence(keys, query) {
+  const silent = [];
+  const unread = [];
+  const never = new Map();
+  for (const key of keys) {
+    const missing = unrecorded(query, db.corpus.indexOf(key));
+    if (missing.length) {
+      const words = list.format(missing.map((k) => (k === 'prep' ? '“In a prepositional phrase”' : query[k].map((v) => `“${conditionLabel(k, v)}”`).join(' or '))));
+      never.set(words, [...(never.get(words) ?? []), key]);
+    } else if (query.text && db.textsMissing.includes(key)) unread.push(key);
+    else silent.push(key);
+  }
+  const reasons = [...never].map(([words, k]) => `${words} was never recorded in ${corporaNamed(k, `${k.length} corpora`)}.`);
+  if (unread.length) reasons.push(`Not searched, because the texts could not be loaded: ${list.format(unread.map((k) => CORPUS_NAMES[k]))}.`);
+  return { silent, reasons };
+}
+
+/** Says in which corpora a selection has nothing, and where that means nothing. */
+export function nothingIn(keys, query) {
+  const { silent, reasons } = silence(keys, query);
+  if (silent.length) reasons.unshift(`Nothing found in ${corporaNamed(silent, `${reasons.length ? '' : 'the other '}${silent.length} ${reasons.length ? 'other ' : ''}corpora`)}.`);
+  return reasons.join(' ');
 }
 
 /** Says which texts did not arrive and what does not work without them. Empty when all are here. */
-export function textTrouble() {
+export function textTrouble(query = {}) {
   if (!db.textsSettled || db.textsReady) return null;
   const again = h('button', { type: 'button', class: 'button', onclick: () => {
     again.textContent = 'Loading';
     loadTexts(db.textsMissing);
   } }, 'Try again');
   return h('div', { class: 'notice trouble', role: 'alert' },
-    h('p', {}, `The texts of ${new Intl.ListFormat('en').format(db.textsMissing.map((k) => CORPUS_NAMES[k]))} could not be loaded. Counts and filters are complete, but these examples cannot be read, searched for words or saved.`), again);
+    h('p', {}, `The texts of ${list.format(db.textsMissing.map((k) => CORPUS_NAMES[k]))} could not be loaded. ${query.text
+      ? 'They were not searched, so the numbers here leave them out.'
+      : 'Counts and filters are complete, but these examples cannot be read, searched for words or saved.'}`), again);
+}
+
+/** Puts that message into its box. The focus on "Try again" is not lost with the old message. */
+export function updateTrouble(box, query, heading) {
+  // While the files are asked for again the message stays and says "Loading".
+  if (!db.textsSettled && box.firstChild) return;
+  const held = box.contains(document.activeElement);
+  box.replaceChildren(...[textTrouble(query)].filter(Boolean));
+  if (held) (box.querySelector('button') ?? heading).focus({ preventScroll: true });
 }
 
 /** Tells a screen reader what changed, without moving the focus. */
@@ -158,9 +196,15 @@ export const hideTip = () => { tipBox().hidden = true; };
  * to several thousand and a true area would draw half of them at the smallest visible size.
  */
 export function dot(count, max, size, cls = '') {
-  const diameter = Math.max(3, (count / max) ** 0.4 * size);
+  // A ring needs a few pixels more to be seen as one.
+  const diameter = Math.max(cls.includes('doubt') ? 7 : 3, (count / max) ** 0.4 * size);
   return h('span', { class: `dot ${cls}`, 'aria-hidden': 'true' }, h('i', { style: { '--d': `${diameter.toFixed(1)}px` } }));
 }
+
+/** How many years of a dot are in doubt, for its name, and the sentences that explain its look. */
+export const inDoubt = (n) => (n ? `, ${fmt(n)} with a doubtful year` : '');
+export const RING = 'A ring instead of a full dot means that at least half of the years there are doubtful.';
+export const DOUBTFUL = 'uncertain, contradicted by the bibliography or that of a modern edition';
 
 /** Splits text at the searched words, so a full-text match is visible where it occurs. */
 export function marked(text, query) {
@@ -173,7 +217,9 @@ export function marked(text, query) {
   let from = 0;
   for (let at = folded.indexOf(search); at >= 0; at = folded.indexOf(search, at + search.length - 1)) {
     const start = map[at + (search.startsWith(' ') ? 1 : 0)];
-    const end = map[at + search.length - (search.endsWith(' ') ? 2 : 1)] + 1;
+    let end = map[at + search.length - (search.endsWith(' ') ? 2 : 1)] + 1;
+    // An accent written as a character of its own belongs to the letter before it.
+    while (/\p{M}/u.test(text[end] ?? '')) end++;
     out.push(text.slice(from, start), h('mark', {}, text.slice(start, end)));
     from = end;
     if (search.length < 2) at++;
@@ -224,7 +270,7 @@ export function reference(unit) {
   const host = s.url && URL.canParse(s.url) ? new URL(s.url).hostname.replace(/^www\./, '') : '';
   const name = [s.author, s.title || host].filter(Boolean).join(': ');
   const place = cited && (/^[\d\s,.\-–]+$/.test(cited) && s.year > 0 ? `p. ${cited}` : cited);
-  return { name: name || 'Source not identified', date: s.date || 'n.d.', place, region: regionName(s.place), url: s.url };
+  return { name: name || 'Source not identified', date: s.date || 'n.d.', place, region: regionName(s.place), kind: KINDS[s.type]?.toLowerCase(), url: s.url };
 }
 
 export const exampleLink = (i) => new URL(href('examples', { example: exampleId(i) }), location.href).href;

@@ -1,10 +1,10 @@
 // Start view: describe a construction, see where it was collected, read the lines.
 import {
-  AMERICA, CATEGORY_KEYS, COLLECTED, CORPUS_NAMES, CORPUS_ORDER, EPOCHS, LANGUAGES, MEANINGS, ORDERS, db, everything, exampleId, fold,
-  featuresOf, meaningOf, onTexts, order, plainText, regionName, run, source, valueLabel, verbsOf, yearLabel,
+  AMERICA, CATEGORY_KEYS, CAUTIONS, COLLECTED, CORPUS_NAMES, CORPUS_ORDER, EPOCHS, KINDS, LANGUAGES, MEANINGS, ORDERS, db, everything, exampleId, fold,
+  featuresOf, interpret, isDoubtful, meaningOf, onTexts, order, plainText, regionName, run, source, valueLabel, verbsOf, yearLabel,
 } from './data.js';
 import {
-  announce, chips, citation, conditions, copyButton, dot, download, exampleLink, examplesLabel, filtersOf, fmt, glossed, h, hideTip, href, marked, nothingIn, reference, textTrouble,
+  DOUBTFUL, RING, announce, chips, citation, conditions, copyButton, dot, download, exampleLink, examplesLabel, filtersOf, fmt, glossed, h, hideTip, href, inDoubt, marked, nothingIn, reference, silence, updateTrouble,
 } from './ui.js';
 
 const PAGE = 60;
@@ -19,6 +19,7 @@ const FACETS = [
   { key: 'target', label: 'The adverb modifies' },
   { key: 'semantic', label: 'Type of meaning' },
   { key: 'flags', label: 'Construction' },
+  { key: 'kind', label: 'Kind of text' },
   { key: 'region', label: 'Region' },
   { key: 'structure', label: 'Form' },
   { key: 'inflection', label: 'Ending' },
@@ -42,7 +43,8 @@ export const place = () => (view ? { shown: view.shown, open: view.open?.example
 function build(root, go) {
   const v = { root, query: {}, shown: PAGE, open: null };
   // Any change of the selection also leaves the view of a single linked example.
-  const change = (patch, how) => go('examples', { ...v.query, example: '', ...patch }, how);
+  // Words still waiting in a text field are taken along, so a field never shows what is not applied.
+  const change = (patch, how) => go('examples', { ...v.query, ...text.take(), ...author.take(), example: '', ...patch }, how);
   const apply = (query) => { go('examples', query); count.focus({ preventScroll: true }); };
   const toggle = (key, value) => {
     const list = v.query[key] ?? [];
@@ -50,8 +52,8 @@ function build(root, go) {
   };
 
   const facets = FACETS.map(({ key, label }) => facetGroup(label, entriesOf(key), toggle, key === 'region' ? REGIONS_SHOWN : Infinity));
-  const slots = SLOTS.map((slot) => combobox(slot, () => v.result.counts, change));
-  const text = textField({ key: 'text', label: 'Words in the text', hint: 'e.g. voix' }, v, change);
+  const slots = SLOTS.map((slot) => combobox(slot, v, change));
+  const text = textField({ key: 'text', label: 'Words in the text', hint: 'e.g. voix', help: 'Only the context shown with each example' }, v, change);
   const author = textField({ key: 'source', label: 'Author or title', hint: 'e.g. Ronsard' }, v, change);
   const whole = h('input', { type: 'checkbox', id: 'whole', onchange: () => change({ whole: whole.checked ? '1' : '' }) });
   text.node.append(h('label', { class: 'whole', for: 'whole' }, whole, 'Whole words'));
@@ -78,6 +80,7 @@ function build(root, go) {
     '. Nine annotated corpora show how, from Early Latin to the French of web forums. Each annotated adverb counts as one example, among them adverbs with a suffix such as ', h('i', {}, 'claramente'), '.');
   const empty = h('div', { class: 'notice' });
   const trouble = h('div');
+  const remarks = h('div', { class: 'remarks' });
   const after = h('p', { class: 'notice' });
   const filterToggle = h('button', { type: 'button', class: 'button filter-toggle', 'aria-expanded': 'false', onclick: () => {
     v.shell.classList.toggle('filters-open');
@@ -97,7 +100,7 @@ function build(root, go) {
   v.shell = h('div', { class: 'with-side' },
     h('button', { type: 'button', class: 'skip', onclick: () => lines.querySelector('.line[tabindex="0"]')?.focus() }, 'Skip to the examples'),
     h('aside', { class: 'side', 'aria-label': 'Filters' }, facets.map((f) => f.node)),
-    h('div', { class: 'work' }, head, lead, pattern, matrix.node, trouble, empty, lines, after, more));
+    h('div', { class: 'work' }, head, lead, pattern, matrix.node, trouble, empty, remarks, lines, after, more));
   root.replaceChildren(v.shell);
 
   function addLines(from) {
@@ -126,12 +129,16 @@ function build(root, go) {
     if (query.example) return [h('p', {}, 'The link names an example that this database does not have.')];
     const missing = SLOTS.find(({ key, table }) => query[key] && !db.ids[table].has(query[key]));
     const collected = (query.corpus ?? []).map((k) => `${CORPUS_NAMES[k]}: ${COLLECTED[k]}.`);
+    const { silent, reasons } = silence(query.corpus?.length ? query.corpus : CORPUS_ORDER, query);
+    const readings = missing ? interpret(query[missing.key], { ...query, [missing.key]: '', form: '' }) : [];
     const choices = all.map((c) => [c, run(c.rest).hits.length]).filter(([, n]) => n);
     return [
-      h('p', {}, missing ? `${missing.label} “${query[missing.key]}” does not occur in the database.`
+      silent.length > 0 && h('p', {}, missing ? `${missing.label} “${query[missing.key]}” does not occur in the database.`
         : all.length === 1 ? `Nothing in the database matches ${all[0].label}.` : `No example combines ${all.map((c) => c.label).join(' and ')}.`),
+      reasons.length > 0 && h('p', {}, reasons.join(' ')),
+      readings.length > 0 && h('ul', {}, readings.map(({ patch, n }) => h('li', {}, h('button', { type: 'button', class: 'button', onclick: () => apply({ ...query, [missing.key]: '', form: '', ...patch }) }, `Search ${describe(patch)}, ${examplesLabel(n)}`)))),
       all.length > 1 && choices.length > 0 && h('ul', {}, choices.map(([c, n]) => h('li', {}, h('button', { type: 'button', class: 'button', onclick: () => apply(c.rest) }, `Without ${c.label}, ${examplesLabel(n)}`)))),
-      collected.length > 0 && h('p', { class: 'note' }, `An empty result can come from the way a corpus was collected. ${collected.join(' ')}`),
+      silent.length > 0 && collected.length > 0 && h('p', { class: 'note' }, `An empty result can come from the way a corpus was collected. ${collected.join(' ')}`),
     ].filter(Boolean);
   }
 
@@ -171,7 +178,8 @@ function build(root, go) {
     addLines(0);
     empty.hidden = waiting || v.ordered.length > 0;
     empty.replaceChildren(...(empty.hidden ? [] : explainEmpty(query)));
-    trouble.replaceChildren(...[textTrouble()].filter(Boolean));
+    updateTrouble(trouble, query, count);
+    remarks.replaceChildren(...(waiting || query.example ? [] : remarksOn(v.ordered, query)));
     after.hidden = !query.example || !v.ordered.length;
     if (!after.hidden) after.replaceChildren(...moreLike(v.ordered[0]));
     const open = query.example ? v.ordered[0] : kept?.open;
@@ -185,7 +193,7 @@ function build(root, go) {
   onTexts(() => {
     if (!v.shell.isConnected) return;
     save.update();
-    trouble.replaceChildren(...[textTrouble()].filter(Boolean));
+    updateTrouble(trouble, v.query, count);
     const settledSearch = v.query.text && db.textsSettled;
     if (settledSearch || (v.query.example && !v.open)) v.update(v.query, place()); else fillLines();
     if (['before', 'after'].includes(v.query.order) && db.textsSettled) v.update(v.query, place());
@@ -193,12 +201,27 @@ function build(root, go) {
   return v;
 }
 
+/** What a reader has to know about these lines before counting them. */
+function remarksOn(hits, query) {
+  const doubtful = hits.filter((i) => isDoubtful(db.unitOf[i])).length;
+  const several = query.verb && (query.adverb || query.form) ? hits.filter((i) => new Set(db.units[db.unitOf[i]][2]).size > 1).length : 0;
+  return [
+    several > 0 && h('p', { class: 'note' }, `Verb and adverb stand in the same example. In ${fmt(several)} of ${examplesLabel(hits.length)} there is another verb, to which the adverb may belong instead.`),
+    doubtful > 0 && h('p', { class: 'note' }, `A question mark after the year, here in ${examplesLabel(doubtful)}, means that the year is doubtful: ${DOUBTFUL}.`),
+  ].filter(Boolean);
+}
+
+/** Conditions of several fields in words, as the lists and messages offer them. */
+const describe = ({ verb, prep, adverb, form, text }) => [verb && `verb ${verb}`, prep && `preposition ${prep}`,
+  adverb && `adverb ${adverb}${form ? `, written ${form}` : ''}`, text && `“${text}” in the contexts`].filter(Boolean).join(' with ');
+
 // The two largest regions of the Spanish corpora first, so that their contrast stands together.
 const wide = (region) => (region === AMERICA ? 2 : region === 'España' ? 1 : 0);
 
 function entriesOf(key) {
   if (key === 'flags') return FLAGS;
   const seen = everything().counts[key];
+  if (key === 'kind') return Object.keys(KINDS).filter((value) => seen[value]).map((value) => [key, value, KINDS[value]]);
   if (key === 'region') return Object.keys(seen).sort((a, b) => wide(b) - wide(a) || seen[b] - seen[a]).map((value) => [key, value, regionName(value)]);
   return [...Object.keys(db.category[key].values), '_none'].filter((value) => seen[value]).map((value) => [key, value, valueLabel(key, value)]);
 }
@@ -223,19 +246,26 @@ function debounce(fn, ms) {
 }
 
 /** Free text that filters while it is typed. The field follows the address unless it wrote it itself. */
-function textField({ key, label, hint }, v, change) {
+function textField({ key, label, hint, help }, v, change) {
   let sent = '';
-  const send = debounce(() => {
-    if (!node.isConnected) return;
+  let waits = false;
+  /** Hands over what was typed and not yet applied. */
+  const take = () => {
+    if (!waits) return {};
+    send.cancel();
     sent = input.value.trim();
-    change({ [key]: sent, ...(!sent && key === 'text' && { whole: '' }) }, { replace: Boolean(v.query[key]) });
-  }, 250);
-  const input = h('input', { id: `slot-${key}`, type: 'search', autocomplete: 'off', spellcheck: 'false', placeholder: hint, oninput: send });
+    return { [key]: sent, ...(!sent && key === 'text' && { whole: '' }) };
+  };
+  const later = debounce(() => { if (node.isConnected) change({}, { replace: Boolean(v.query[key]) }); }, 250);
+  const send = () => { waits = true; later(); };
+  send.cancel = () => { waits = false; later.cancel(); };
+  const input = h('input', { id: `slot-${key}`, type: 'search', autocomplete: 'off', spellcheck: 'false', placeholder: hint, oninput: send, 'aria-describedby': help && `help-${key}` });
   // Leaving the view must not be undone by a search that was still waiting.
   addEventListener('hashchange', send.cancel);
-  const node = h('div', { class: `slot slot-${key}` }, h('label', { for: input.id }, label), input);
+  const node = h('div', { class: `slot slot-${key}` }, h('label', { for: input.id }, label), input, help && h('p', { class: 'slot-help', id: `help-${key}` }, help));
   return {
     node,
+    take,
     update(query) {
       const value = query[key] ?? '';
       if (value !== sent || document.activeElement !== input) input.value = value;
@@ -251,7 +281,7 @@ function facetGroup(label, entries, toggle, shown) {
   const rows = entries.map(([key, value, text]) => {
     const input = h('input', { type: 'checkbox', 'aria-description': MEANINGS[`${key}.${value}`], onchange: () => toggle(key, value) });
     const count = h('span', { class: 'count' });
-    const node = h('label', { class: 'facet', title: MEANINGS[`${key}.${value}`] }, input, h('span', { class: 'name' }, text), count);
+    const node = h('label', { class: 'facet', title: MEANINGS[`${key}.${value}`] }, input, h('span', { class: 'name' }, text, CAUTIONS[`${key}.${value}`] && h('small', {}, CAUTIONS[`${key}.${value}`])), count);
     return { key, value, input, count, node };
   });
   const more = h('button', { type: 'button', class: 'link', onclick: () => { all = !all; node.update(...last); } });
@@ -280,7 +310,7 @@ function facetGroup(label, entries, toggle, shown) {
 }
 
 /** Text field with a ranked list: opening it shows what occurs here under the other filters. */
-function combobox({ key, label, table, hint }, counts, change) {
+function combobox({ key, label, table, hint }, v, change) {
   const input = h('input', {
     id: `slot-${key}`, type: 'text', role: 'combobox', autocomplete: 'off', spellcheck: 'false', placeholder: hint,
     'aria-expanded': 'false', 'aria-controls': `list-${key}`, 'aria-autocomplete': 'list',
@@ -297,7 +327,7 @@ function combobox({ key, label, table, hint }, counts, change) {
 
   /** Words that match, the word itself first, then those that begin with it, then those that contain it. */
   function find(needle) {
-    const n = counts();
+    const n = v.result.counts;
     const found = [];
     const score = (word) => { const w = fold(word); return w === needle ? 3 : w.startsWith(needle) ? 2 : w.includes(needle) ? 1 : 0; };
     db[table].forEach((word, id) => { if (n[key][id] && word && score(word)) found.push({ word, n: n[key][id], score: needle ? score(word) : 0 }); });
@@ -315,20 +345,31 @@ function combobox({ key, label, table, hint }, counts, change) {
   function open(all) {
     const needle = all ? '' : fold(input.value.trim());
     const found = find(needle);
-    options = found.slice(0, LISTED);
-    active = needle && options.length ? 0 : -1;
+    options = found.length ? found.slice(0, LISTED) : needle ? elsewhere(input.value.trim()) : [];
+    active = needle && options.length && (!options[0].patch || onlyOne(options)) ? 0 : -1;
     note.hidden = true;
     list.replaceChildren(...options.map((o, i) => h('li', {
       id: `${list.id}-${i}`, role: 'option', 'aria-selected': String(i === active),
       // The click selects, so that a finger can scroll the list. The field keeps the focus meanwhile.
       onmousedown: (e) => e.preventDefault(), onclick: () => pick(i),
-    }, h('span', {}, o.form ?? o.word, o.form && h('em', {}, ` form of ${o.word}`)), h('span', { class: 'count' }, fmt(o.n)))));
-    if (!options.length) list.append(h('li', { class: 'nothing' }, missing(needle)));
+    }, h('span', {}, o.patch ? describe(o.patch) : o.form ?? o.word, !o.patch && o.form && h('em', {}, ` form of ${o.word}`)), h('span', { class: 'count' }, o.n === undefined ? '' : fmt(o.n)))));
+    if (!found.length) list.append(h('li', { class: 'nothing' }, options.length ? `Not in the database as one ${label.toLowerCase()}. The entries above fill the fields that fit.` : missing(needle)));
     if (found.length > LISTED) list.append(h('li', { class: 'nothing' }, `${LISTED} of ${fmt(found.length)} shown, type to find others`));
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
     mark();
   }
+  const without = () => ({ ...v.query, [key]: '', ...(key === 'adverb' && { form: '' }) });
+  /** What was typed here may belong into other fields: "de veras", "filer doux", or a form of a verb. */
+  function elsewhere(typed) {
+    if (db[table].some((word) => word && fold(word).includes(fold(typed)))) return [];
+    const readings = interpret(typed, without());
+    if (readings.length || !db.textsSettled) return readings;
+    const n = run({ ...without(), text: typed, whole: '', example: '' }).hits.length;
+    return n ? [{ patch: { text: typed, whole: '' }, n, open: true }] : [];
+  }
+  /** Readings that differ only in the written form mean the same words. A search in the contexts is never taken unasked. */
+  const onlyOne = (found) => !found[0].open && new Set(found.map(({ patch: { form, ...words } }) => JSON.stringify(words))).size === 1;
   function missing(needle) {
     if (db[table].some((word) => word && fold(word).includes(needle))) return 'Only in examples that the other filters leave out';
     return key === 'verb' ? 'Not in the database. Verbs are listed in the infinitive, other forms are found under “Words in the text”.' : 'Not in the database';
@@ -346,8 +387,9 @@ function combobox({ key, label, table, hint }, counts, change) {
     list.children[active].scrollIntoView({ block: 'nearest' });
   }
   function pick(i) {
-    const { word, form } = options[i];
+    const { word, form, patch } = options[i];
     close();
+    if (patch) { change({ [key]: '', ...(key === 'adverb' && { form: '' }), ...patch }); return; }
     input.value = word;
     choose(word, form);
   }
@@ -355,13 +397,15 @@ function combobox({ key, label, table, hint }, counts, change) {
   function leave() {
     const typed = input.value.trim();
     const shown = !list.hidden;
-    const exact = shown && typed !== value ? options.findIndex((o) => fold(o.form ?? o.word) === fold(typed)) : -1;
+    const exact = shown && typed !== value ? options.findIndex((o) => (o.patch ? onlyOne(options) : fold(o.form ?? o.word) === fold(typed))) : -1;
     if (typed === value || !shown) { close(); input.value = value; return; }
     if (!typed) { close(); choose(''); return; }
     if (exact >= 0) { pick(exact); return; }
     close();
     input.value = value;
-    note.textContent = `“${typed}” was not taken, choose a word from the list.`;
+    note.replaceChildren(`“${typed}” was not taken, choose a word from the list.`, ...(options[0]?.patch ? options : interpret(typed, without())).map((o) => h('button', { type: 'button', class: 'link', onclick: () => {
+      change({ [key]: '', ...(key === 'adverb' && { form: '' }), ...o.patch });
+    } }, `Search ${describe(o.patch)}`)));
     note.hidden = false;
   }
   input.addEventListener('focus', () => { input.select(); open(true); });
@@ -464,8 +508,11 @@ function matrixFigure(toggle, change) {
       const stops = board.flat().filter((b) => b?.tabIndex === 0);
       if (stops[0]?.hidden) { stops[0].tabIndex = -1; columns[0].tabIndex = 0; }
       const pale = cellsOf((reach, inside) => reach && !inside);
+      const isRing = (corpus, c) => counts.doubt[corpus][c] > 0 && counts.doubt[corpus][c] * 2 >= counts.reach[corpus][c];
+      const rings = cells.some(({ corpus, c }) => isRing(corpus, c));
       const bare = cellsOf((reach) => !reach);
-      explanation = `${words ? 'Larger dots mean more examples of your selection.' : 'Larger dots mean more examples.'} They show what was collected, not how common a usage was. The years are those of the bibliography, which for some older texts names only a modern edition.${pale ? ' Pale dots lie outside the corpora and periods you chose.' : ''}${bare ? ' Tiny pale dots mark where only other examples were collected.' : ''} ${nothingIn(none)}`;
+      explanation = `${words ? 'Larger dots mean more examples of your selection.' : 'Larger dots mean more examples.'} They show what was collected, not how common a usage was.${rings ? ` ${RING}` : ''}${pale ? ' Pale dots lie outside the corpora and periods you chose.' : ''}${bare ? ' Tiny pale dots mark where only other examples were collected.' : ''} ${nothingIn(none, query)}`;
+      if (query.text && !db.textsSettled) explanation = 'Searching the texts.';
       caption.textContent = explanation;
       columns.forEach((b, c) => b.setAttribute('aria-pressed', String(query.epoch?.includes(EPOCHS[c].key) ?? false)));
       for (const { cell, corpus, c, key, epoch } of cells) {
@@ -473,9 +520,9 @@ function matrixFigure(toggle, change) {
         const inside = counts.cells[corpus][c] > 0;
         const collected = total[corpus][c];
         const where = `${CORPUS_NAMES[key]}, ${epoch.name}`;
-        cell.setAttribute('aria-label', words ? `${where}: ${fmt(reach)} of ${fmt(collected)} examples` : `${where}: ${fmt(collected)} examples`);
+        cell.setAttribute('aria-label', words ? `${where}: ${fmt(reach)} of ${fmt(collected)} examples${inDoubt(counts.doubt[corpus][c])}` : `${where}: ${fmt(collected)} examples${inDoubt(counts.doubt[corpus][c])}`);
         cell.setAttribute('aria-pressed', String(Boolean(query.corpus?.includes(key) && query.epoch?.includes(epoch.key))));
-        cell.replaceChildren(reach ? dot(reach, max, 20, inside ? '' : 'pale') : dot(0, 1, 0, 'bare'));
+        cell.replaceChildren(reach ? dot(reach, max, 20, `${inside ? '' : 'pale'}${isRing(corpus, c) ? ' doubt' : ''}`) : dot(0, 1, 0, 'bare'));
       }
     },
   };
@@ -512,7 +559,7 @@ function lineItem(i, v) {
   // Only for Spanish does the name of the corpus leave open where an example comes from.
   const where = v.query.corpus?.length === 1 ? region : [CORPUS_NAMES[key], LANGUAGES[key] === 'Spanish' && region].filter(Boolean).join(', ');
   const line = h('button', { type: 'button', class: 'line', tabindex: '-1', 'aria-expanded': 'false' },
-    h('span', { class: 'when' }, yearLabel(unit)), h('span', { class: 'lang', title: where }, where));
+    h('span', { class: 'when', title: isDoubtful(unit) ? source(unit).date : null }, yearLabel(unit)), h('span', { class: 'lang', title: where }, where));
   if (db.texts[unit]) {
     const [before, word, after] = pieces(i);
     const paint = (list) => list.map(([text, cls]) => (cls ? h('span', { class: cls }, text) : marked(text, v.query))).flat();
@@ -563,7 +610,7 @@ function detail(item, i, v) {
     h('div', { class: 'about' },
       meaning && h('p', { class: 'meaning' }, `${meaning.label}: `, h('span', { lang: meaning.lang }, meaning.text)),
       h('p', { class: 'source' },
-        r.url ? h('a', { href: r.url, rel: 'noreferrer' }, r.name) : h('strong', {}, r.name), `, ${[r.date, r.place, r.region].filter(Boolean).join(', ')}. Corpus: `, h('a', { href: href('corpora', { open: key }) }, CORPUS_NAMES[key])),
+        r.url ? h('a', { href: r.url, rel: 'noreferrer' }, r.name) : h('strong', {}, r.name), `, ${[r.date, r.place, r.region, r.kind].filter(Boolean).join(', ')}. Corpus: `, h('a', { href: href('corpora', { open: key }) }, CORPUS_NAMES[key])),
       h('div', { class: 'actions' },
         copyButton('Copy with reference', () => citation(i)),
         copyButton('Copy link', () => exampleLink(i)),
@@ -618,7 +665,7 @@ function exportCsv(v, excel) {
   const cell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
   // Excel reads "30.4" as a date and a leading dash as a formula, a leading space keeps both as text.
   const text = (value) => cell(excel && /^[-=+@\d]/.test(value ?? '') ? ` ${value}` : value);
-  const head = ['id', 'link', 'corpus', 'language', 'date', 'region', 'author', 'title', 'place_in_source', 'left', 'adverb', 'right', 'adverb_lemma',
+  const head = ['id', 'link', 'corpus', 'language', 'date', 'year', 'year_in_doubt', 'period', 'region', 'kind_of_text', 'author', 'title', 'place_in_source', 'left', 'adverb', 'right', 'adverb_lemma',
     'verb', 'verb_lemmas', 'verb_type', 'subject', 'subject_features', 'preposition', 'article', ...CATEGORY_KEYS, 'meaning', 'corpus_citation'];
   const rows = v.ordered.map((i) => {
     const unit = db.unitOf[i];
@@ -628,11 +675,11 @@ function exportCsv(v, excel) {
     const at = db.position[i];
     const words = (list) => list.map((x) => (typeof x === 'string' ? x : x[1])).join('');
     const of = (type) => segments.filter((x) => x[0] === type && typeof x !== 'string');
-    return [exampleId(i), exampleLink(i), meta.abbreviation, meta.language].map(cell).concat(text(s.date), cell(regionName(s.place)), text(s.author), text(s.title || s.url), text(cited),
-      text(left + words(segments.slice(0, at))), text(segments[at][1]), text(words(segments.slice(at + 1)) + right), cell(db.lemmas[db.lemmaOf[i]]),
-      cell(of('v').map((x) => x[1]).join(' ')), cell(verbsOf(unit).join(', ')), cell(of('v').map(featuresOf).join(' + ')),
-      cell(of('s').map((x) => x[1] || '∅').join(' ')), cell(of('s').map(featuresOf).join(' + ')), cell(db.preps[db.units[unit][3]]), cell(of('t').map((x) => x[1]).join(' ')),
-      ...CATEGORY_KEYS.map((key) => cell(valueLabel(key, db.valueOf[key][db.codeOf[i]]))), cell(db.meanings[db.units[unit][4]]), cell(meta.citation)).join(separator);
+    return [exampleId(i), exampleLink(i), meta.abbreviation, meta.language].map(cell).concat(text(s.date), cell(s.year > 0 ? s.year : ''), cell(isDoubtful(unit) ? 'yes' : ''), cell(EPOCHS[db.epochOf[i]].name), cell(regionName(s.place)), cell(KINDS[s.type]), text(s.author), text(s.title || s.url), text(cited),
+      text(left + words(segments.slice(0, at))), text(segments[at][1]), text(words(segments.slice(at + 1)) + right), text(db.lemmas[db.lemmaOf[i]]),
+      text(of('v').map((x) => x[1]).join(' ')), text(verbsOf(unit).join(', ')), cell(of('v').map(featuresOf).join(' + ')),
+      text(of('s').map((x) => x[1] || '∅').join(' ')), cell(of('s').map(featuresOf).join(' + ')), text(db.preps[db.units[unit][3]]), text(of('t').map((x) => x[1]).join(' ')),
+      ...CATEGORY_KEYS.map((key) => cell(valueLabel(key, db.valueOf[key][db.codeOf[i]]))), text(db.meanings[db.units[unit][4]]), cell(meta.citation)).join(separator);
   });
   const name = fold(conditions(v.query).map((c) => c.label).join('-')).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60);
   // The byte order mark makes spreadsheet programs read the file as UTF-8.

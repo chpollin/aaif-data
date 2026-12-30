@@ -1,6 +1,6 @@
 // Comparison: how the adverbs of a selection distribute over the values of one category, by corpus.
-import { CATEGORY_KEYS, COLLECTED, CORPUS_NAMES, CORPUS_ORDER, db, run, valueLabel } from './data.js';
-import { chips, conditions, examplesLabel, fmt, h, hideTip, href, nothingIn, percent, tip } from './ui.js';
+import { CATEGORY_KEYS, COLLECTED, CORPUS_NAMES, CORPUS_ORDER, db, isRecorded, neverRecorded, onTexts, run, valueLabel } from './data.js';
+import { announce, chips, conditions, examplesLabel, fmt, h, hideTip, href, nothingIn, percent, silence, tip, updateTrouble } from './ui.js';
 
 const LABELS = {
   target: 'What it modifies', semantic: 'Type of meaning', structure: 'Form', inflection: 'Ending',
@@ -10,6 +10,10 @@ const PHRASES = { '': 'All adverbs', n: 'No prepositional phrases', p: 'Preposit
 // Eleven radio buttons would fill the first screen of a phone.
 const narrow = matchMedia('(max-width: 59.99rem)');
 
+// A search for words waits for the texts, which arrive after the first view.
+let redraw = () => {};
+onTexts(() => redraw());
+
 export function show(root, query, go) {
   hideTip();
   // A selection is first compared by a category that it leaves open.
@@ -18,18 +22,21 @@ export function show(root, query, go) {
   const selection = { ...query, category: '', order: '', example: '', [category]: [] };
   const resting = conditions({ [category]: query[category] }).map((c) => c.label);
   const active = conditions(selection);
-  const focus = document.activeElement?.closest?.('.choices') ? document.activeElement : null;
-  const again = focus && [focus.name, focus.value];
+  const waiting = Boolean(selection.text) && !db.textsSettled;
+  const focus = root.contains(document.activeElement) ? document.activeElement : null;
+  const again = focus?.closest('.choices') && [focus.name, focus.value];
+  // The condition just removed and "Try again" are gone afterwards, so the focus goes on to what is new.
+  const moved = Boolean(focus?.closest('.chips, .trouble, h1'));
 
   const counts = db.corpus.map(() => ({ total: 0 }));
-  for (const i of run(selection).hits) {
+  for (const i of waiting ? [] : run(selection).hits) {
     const c = counts[db.corpusOf[i]];
     const value = db.valueOf[category][db.codeOf[i]];
     c.total++;
     c[value] = (c[value] || 0) + 1;
   }
   // A corpus that never recorded the category says so in its row, a column is needed only for partial gaps.
-  const values = [...Object.keys(db.category[category].values), '_none'].filter((v) => counts.some((c) => c[v] && (v !== '_none' || c[v] < c.total)));
+  const values = [...Object.keys(db.category[category].values), '_none'].filter((v) => counts.some((c, corpus) => c[v] && !neverRecorded(corpus, category)));
   const shown = CORPUS_ORDER.filter((key) => counts[db.corpus.indexOf(key)].total);
   const missing = CORPUS_ORDER.filter((key) => !shown.includes(key));
   const unclear = counts.reduce((sum, c) => sum + (c._odd ?? 0), 0);
@@ -47,13 +54,16 @@ export function show(root, query, go) {
     const c = counts[corpus];
     const declared = db.meta[corpus].declared?.[category];
     const named = (v) => !Array.isArray(declared) || v === '_none' || declared.includes(v);
+    const never = neverRecorded(corpus, category);
     const cells = [];
     // Neighbouring gaps become one cell, so a corpus that never recorded a category says so once.
     let gap = null;
     for (const v of values) {
       const n = c[v] ?? 0;
-      if (!n || c._none === c.total) {
-        const text = c._none === c.total || !named(v) ? 'not recorded' : declared || v === '_none' ? '0%' : 'none found';
+      if (!n || never) {
+        // The whole corpus decides, because a selection can lack a value that the corpus uses.
+        const recorded = !never && isRecorded(corpus, category, v);
+        const text = recorded === undefined ? 'none found' : recorded ? '0%' : 'not recorded';
         const open = text === 'not recorded';
         anyGap ||= open;
         anyOpen ||= text === 'none found';
@@ -79,24 +89,39 @@ export function show(root, query, go) {
     h('tbody', {}, shown.map(row)));
 
   const notes = [
-    shown.length > 0 && nothingIn(missing),
+    shown.length > 0 && nothingIn(missing, selection),
     anyGap && '“Not recorded” means that the annotators of this corpus did not use the value. Its other shares can therefore be larger than in a corpus that has all values.',
     anyOpen && '“None found” stands where the description of the corpus does not say which values were used.',
     anyUndeclared && 'A dotted underline marks a value that is annotated although the description of the corpus does not list it. It may be a mistake in the annotation.',
     unclear > 0 && `${examplesLabel(unclear)} ${unclear === 1 ? 'has' : 'have'} an annotation that cannot be read and ${unclear === 1 ? 'counts' : 'count'} only in the total.`,
   ].filter(Boolean);
 
+  const total = counts.reduce((sum, c) => sum + c.total, 0);
+  const title = h('h1', { tabindex: '-1' }, category === 'target' ? 'What the adverb modifies' : LABELS[category]);
+  const trouble = h('div', { class: 'trouble-box' });
   root.replaceChildren(h('div', { class: 'with-side' },
     h('aside', { class: 'side', 'aria-label': 'Comparison settings' },
       radio('category', 'Compare by', LABELS, category, (value) => go('compare', { ...query, category: value })),
       category !== 'pp' && radio('phrase', 'Adverbs counted', PHRASES, query.pp?.length === 1 ? query.pp[0] : '', (value) => go('compare', { ...query, category, pp: value ? [value] : [] }))),
     h('div', { class: 'work' },
-      h('div', { class: 'result-head' }, h('h1', {}, category === 'target' ? 'What the adverb modifies' : LABELS[category]),
+      h('div', { class: 'result-head' }, title,
         active.length > 0 && h('div', { class: 'chips', role: 'group', 'aria-label': 'Active filters' }, chips(selection, (rest) => go('compare', { ...rest, category, [category]: query[category] }))),
         h('a', { class: 'button', href: href('examples', selection) }, active.length ? 'Read these examples' : 'Compare only some examples')),
       h('p', { class: 'lead' }, 'Each row gives the shares within one corpus. The corpora were collected in different ways, some with word lists from another corpus, so part of a difference comes from the collection.'),
       resting.length > 0 && h('p', { class: 'lead' }, `This table compares all values of the category, so your condition “${resting.join('”, “')}” does not apply here.`),
-      shown.length ? h('div', { class: 'scroll' }, table) : h('p', { class: 'notice' }, 'No example matches this selection.'),
+      trouble,
+      waiting ? h('p', { class: 'notice' }, 'Searching the texts') : shown.length ? h('div', { class: 'scroll' }, table) : h('p', { class: 'notice' }, nothingFound(selection)),
       notes.length > 0 && h('p', { class: 'note' }, notes.join(' ')))));
   if (again) root.querySelector(`.choices :is(select[name="${again[0]}"], input[name="${again[0]}"][value="${again[1]}"])`)?.focus();
+  // Only a search for words needs the texts here, all other numbers are complete without them.
+  if (selection.text) updateTrouble(trouble, selection, title);
+  if (moved) (trouble.querySelector('button') && focus.closest('.trouble') ? trouble.querySelector('button') : title).focus({ preventScroll: true });
+  announce(waiting ? 'Searching the texts' : `${title.textContent}, ${examplesLabel(total)} in ${shown.length} ${shown.length === 1 ? 'corpus' : 'corpora'}`);
+  redraw = () => { if (selection.text && title.isConnected && db.textsSettled) show(root, query, go); };
+}
+
+/** An empty table says whether the corpora were searched at all and could have had an example. */
+function nothingFound(selection) {
+  const { silent, reasons } = silence(selection.corpus?.length ? selection.corpus : CORPUS_ORDER, selection);
+  return [silent.length > 0 && 'No example matches this selection.', ...reasons].filter(Boolean).join(' ');
 }

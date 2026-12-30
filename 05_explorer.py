@@ -37,6 +37,15 @@ TEI = "{http://www.tei-c.org/ns/1.0}"
 XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
 WINDOW = 420
 LATEST_YEAR = 2026
+# Records of Fr_A_DHAA with one year only, at which the author had long been dead. Found by
+# reading the list of authors and titles, so others may be missing (knowledge/data.md).
+MODERN_EDITIONS = {
+    f"Dico_fr{number}"
+    for number in (
+        *(596, 796, 827, 1044, 1054, 1271, 1431),
+        *(1710, 1730, 1978, 1979, 2042, 2634),
+    )
+}
 # Latin sources are dated by period only. Negative keys keep them before the centuries.
 PERIODS = {"early": -3, "classical": -2, "imperial": -1}
 SKIPPED = {f"{TEI}{name}" for name in ("bibl", "interpGrp", "note", "list")}
@@ -115,10 +124,13 @@ def _year(date: str) -> int | None:
 
 
 def _date_note(bibl: etree._Element, year: int | None) -> str:
-    """What the bibliography itself says against the date of a source.
+    """What speaks against the date of a source.
 
     The date is shown as it stands, because only the linguists can correct it.
+    explorer/js/data.js finds the doubtful years by the wording of these notes.
     """
+    if bibl.get(XML_ID) in MODERN_EDITIONS:
+        return " (probably the year of a modern edition)"
     edition = _year(_text(bibl.find(f"{TEI}edition/{TEI}date")))
     if year and edition and year > edition:
         return f" (edition dated {edition})"
@@ -145,13 +157,17 @@ def _sources(path: Path, corpus: str) -> dict[str, list]:
             )
             author = "Speaker" + (f", {details.strip()}" if details else "")
         date = field.get("date", "")
+        kind = field.get("term", "")
+        # The interviewers wrote these reports. The bibliography counts them as written.
+        if corpus == "ptapmdeg" and field.get("title") == "Relato de interação":
+            kind = "report"
         sources[key] = [
             author,
             field.get("title", ""),
             date + _date_note(bibl, _year(date)) if date else "",
             _year(date),
             field.get("settlement") or field.get("country", ""),
-            field.get("term", ""),
+            kind,
             # Some addresses of Fr_A_Web follow a remnant of the example text.
             re.sub(r"^.*?(?=https?://)", "", field.get("idno", ""), count=1),
         ]
@@ -324,6 +340,7 @@ def _corpus_meta(root: etree._Element, profile: dict) -> dict:
         "note": _text(header.find(f".//{TEI}notesStmt/{TEI}note")),
         "citation": citation,
         "declared": profile["declared"],
+        "modern": sorted(MODERN_EDITIONS) if profile["key"] == "fradhaa" else [],
     }
 
 

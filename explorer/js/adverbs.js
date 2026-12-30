@@ -1,6 +1,6 @@
 // Profile of one adverb: with which verbs it occurs, since when, and in which meaning.
-import { CORPUS_ORDER, EPOCHS, LANGUAGES, db, fold, meaningOf, onTexts, source, valueLabel, UNDATED } from './data.js';
-import { dot, examplesLabel, fmt, h, hideTip, href, phrase, rove, segmented, tip } from './ui.js';
+import { CORPUS_ORDER, EPOCHS, CORPUS_NAMES, LANGUAGES, db, fold, isDoubtful, meaningOf, neverRecorded, onTexts, source, valueLabel, yearLabel, UNDATED } from './data.js';
+import { DOUBTFUL, RING, announce, dot, examplesLabel, fmt, h, hideTip, href, inDoubt, phrase, rove, segmented, tip } from './ui.js';
 
 const ROWS = 14;
 const DIMENSIONS = { verb: 'Verb', target: 'What it modifies', semantic: 'Type of meaning', form: 'Written form' };
@@ -38,6 +38,11 @@ export function show(root, query, go) {
   const found = inLanguage.find((e) => e.lemma === query.lemma) ?? inLanguage.find((e) => e.folded === asked);
   const entry = found ?? inLanguage[0];
 
+  // The language list and the grouping are built anew and keep the focus of their predecessors.
+  const at = document.activeElement;
+  const held = !root.contains(at) ? null : at.matches('.lemma-side select') ? '.lemma-side select'
+    : at.closest('.segmented') ? `.segmented [data-value="${at.dataset.value}"]` : null;
+
   let side = root.querySelector('.lemma-side');
   if (!side || side.dataset.language !== language) {
     const items = inLanguage.map((e) => h('li', {}, h('a', { href: href('adverbs', { language, lemma: e.lemma }) },
@@ -69,6 +74,9 @@ export function show(root, query, go) {
   root.querySelector('.work').replaceChildren(
     ...(found || !asked ? [] : [h('p', { class: 'notice', role: 'status' }, `${languageName(language)} has no adverb “${query.lemma}”. `, ...(elsewhere.length ? ['It occurs in ', ...elsewhere.flatMap((a, i) => (i ? [', ', a] : [a])), '.'] : [`The most frequent one, ${entry.lemma}, is shown instead.`]))]),
     ...(elsewhere.length ? [] : profile(entry, query, go)));
+  if (held) root.querySelector(held)?.focus({ preventScroll: true });
+  const grouping = root.querySelector('.segmented [aria-pressed="true"]')?.textContent;
+  announce(root.querySelector('.work > .notice')?.textContent ?? `${languageName(language)} ${entry.lemma}, ${examplesLabel(entry.hits.length)}, grouped by ${grouping}`);
 }
 
 function profile(entry, query, go) {
@@ -84,10 +92,11 @@ function profile(entry, query, go) {
     const values = dimension === 'verb' ? (unit[2].length ? new Set(unit[2].map((v) => db.verbs[v])) : [''])
       : [dimension === 'form' ? db.forms[db.formOf[i]] : db.valueOf[dimension][db.codeOf[i]]];
     for (const value of values) {
-      if (!groups.has(value)) groups.set(value, { value, hits: [], cells: new Int32Array(EPOCHS.length), meanings: new Map() });
+      if (!groups.has(value)) groups.set(value, { value, hits: [], cells: new Int32Array(EPOCHS.length), doubt: new Int32Array(EPOCHS.length), meanings: new Map() });
       const g = groups.get(value);
       g.hits.push(i);
       g.cells[db.epochOf[i]]++;
+      if (isDoubtful(db.unitOf[i])) g.doubt[db.epochOf[i]]++;
       const meaning = meaningOf(i);
       if (meaning?.lang === 'fr') g.meanings.set(meaning.text, (g.meanings.get(meaning.text) || 0) + 1);
     }
@@ -120,9 +129,10 @@ function profile(entry, query, go) {
       for (const c of columns) {
         const n = r.cells[c];
         if (!n) { grid.append(h('span', { class: 'cell' })); continue; }
-        const text = `${name}, ${EPOCHS[c].name}: ${examplesLabel(n)}`;
-        grid.append(linkable(r.value) ? tip(h('a', { class: 'cell', href: target(r.value, EPOCHS[c].key), 'aria-label': text }, dot(n, max, 28)))
-          : h('span', { class: 'cell' }, dot(n, max, 28)));
+        const text = `${name}, ${EPOCHS[c].name}: ${examplesLabel(n)}${inDoubt(r.doubt[c])}`;
+        const ring = isRing(r, c) ? 'doubt' : '';
+        grid.append(linkable(r.value) ? tip(h('a', { class: 'cell', href: target(r.value, EPOCHS[c].key), 'aria-label': text }, dot(n, max, 28, ring)))
+          : h('span', { class: 'cell' }, dot(n, max, 28, ring)));
       }
       grid.append(h('span', { class: 'num' }, fmt(r.hits.length)),
         meaning ? h('span', { class: 'gloss-cell full', lang: 'fr' }, `${meaning} `,
@@ -136,17 +146,25 @@ function profile(entry, query, go) {
     const stop = onTexts(() => { if (!grid.isConnected || db.textsReady) stop(); if (grid.isConnected && db.textsSettled) body(ROWS); });
   }
 
-  const dated = hits.map((i) => source(db.unitOf[i]).year).filter((y) => y > 0);
-  const span = dated.length ? `, ${Math.min(...dated)} to ${Math.max(...dated)}` : '';
+  const dated = hits.filter((i) => source(db.unitOf[i]).year > 0).sort((a, b) => source(db.unitOf[a]).year - source(db.unitOf[b]).year);
+  const span = dated.length ? `, ${yearLabel(db.unitOf[dated[0]])} to ${yearLabel(db.unitOf[dated.at(-1)])}` : '';
+  const rings = rows.some((r) => columns.some((c) => isRing(r, c)));
+  const doubtful = hits.some((i) => isDoubtful(db.unitOf[i]));
+  const silent = dimension in db.category ? [...new Set(hits.map((i) => db.corpusOf[i]))].filter((c) => neverRecorded(c, dimension)) : [];
   return [
     h('div', { class: 'result-head' },
       h('h1', { class: 'lemma' }, lemma, h('span', {}, ` ${languageName(language)} adverb${span}`)),
       h('a', { class: 'button primary', href: href('examples', base) }, `Read ${examplesLabel(hits.length)}`)),
     h('div', { class: 'choice' }, h('span', {}, 'Group by'), segmented('Group by', DIMENSIONS, dimension, (by) => go('adverbs', { ...query, language, lemma, by }))),
     grid,
-    h('p', { class: 'note' }, 'Larger dots mean more examples. They show what was collected, not how common a usage was.'),
-  ];
+    h('p', { class: 'note' }, 'Larger dots mean more examples. They show what was collected, not how common a usage was.',
+      rings && ` ${RING}`, doubtful && ` ${rings ? 'That means' : 'A doubtful year is'} ${DOUBTFUL}.`),
+    silent.length > 0 && h('p', { class: 'note always' }, `“${DIMENSIONS[dimension]}” was never recorded in ${silent.map((c) => CORPUS_NAMES[db.corpus[c]]).join(', ')}. These examples stand in the row “Not recorded”.`),
+  ].filter(Boolean);
 }
+
+/** At least half of the years of a dot are in doubt. */
+const isRing = (row, c) => row.doubt[c] > 0 && row.doubt[c] * 2 >= row.cells[c];
 
 /** A short syntagm reads best in one line. */
 function pickExample(hits) {

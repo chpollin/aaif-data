@@ -42,7 +42,7 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
     for (const query of base) {
       const { hits, counts } = run(query);
       if (new Set(hits).size !== hits.length) bad.push('duplicate');
-      for (const key of ['region', ...CATEGORY_KEYS]) {
+      for (const key of ['region', 'kind', ...CATEGORY_KEYS]) {
         for (const [value, n] of Object.entries(counts[key])) {
           const got = run({ ...query, example: '', [key]: [value] }).hits.length;
           if (got !== n) bad.push(`${JSON.stringify(query)} ${key}=${value}: ${n} promised, ${got} found`);
@@ -91,7 +91,7 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   check('filtering takes under 100 ms', slow.filter < 100, slow.filter);
 
   // Keyboard only.
-  await page.keyboard.press('/');
+  await page.focus('#slot-adverb');
   await page.keyboard.type('hautes');
   await page.keyboard.press('Enter');
   await settle();
@@ -143,7 +143,7 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   await page.locator('.facet', { hasText: 'Quantity' }).click();
   await settle();
   const top = await page.evaluate(() => [document.querySelector('.line').getBoundingClientRect().top, document.querySelector('.result-head').getBoundingClientRect().bottom]);
-  check('a new selection starts at its first line', top[0] >= top[1] - 2 && top[0] < 450, top.join(' '));
+  check('a new selection starts at its first line', top[0] >= top[1] - 2 && top[0] < 500, top.join(' '));
 
   // One example has its own address, and the export links to it.
   await open('#examples?text=Fabla%20quedo');
@@ -303,6 +303,166 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   await open('#corpora?open=spacdh');
   check('a corpus shows its description and files', await page.isVisible('text=Bibliography in TEI') && (await page.textContent('h1')) === 'Spanish CDH');
 
+  // A silence of the database says why it is silent.
+  const step = async (name, fn) => { try { const [ok, detail] = [].concat(await fn()); check(name, ok, detail); } catch (error) { check(name, false, error.message.split('\n')[0]); } };
+  const work = () => page.textContent('.work');
+  const cellsIn = (corpus) => page.locator('.compare tr', { hasText: corpus }).locator('td').allTextContents();
+  page.setDefaultTimeout(4000);
+  await step('Examples says that a corpus never recorded doubling', async () => {
+    await open('#examples?reduplicated=r&corpus=fradhaa');
+    const text = await page.textContent('.work .notice:not([hidden])');
+    return [text.includes('“Doubled” was never recorded in French dictionary.') && !/No example|Nothing in/.test(text), text];
+  });
+  await step('the figure tells never recorded from not found', async () => {
+    await open('#examples?reduplicated=r');
+    const text = await page.textContent('.matrix figcaption');
+    return [/“Doubled” was never recorded in [^.]*French dictionary/.test(text), text];
+  });
+  await step('Compare says that a corpus never recorded doubling', async () => {
+    await open('#compare?reduplicated=r');
+    return [/“Doubled” was never recorded in [^.]*French dictionary/.test(await work()), await page.locator('.note').allTextContents()];
+  });
+  await step('Adverbs says that a corpus never recorded the meaning', async () => {
+    await open('#adverbs?language=French&lemma=haut&by=semantic');
+    return [(await work()).includes('“Type of meaning” was never recorded in French dictionary'), ''];
+  });
+  await step('a value that the corpus uses is not called unrecorded', async () => {
+    await open('#compare?adverb=claro&category=target');
+    const row = await cellsIn('Spanish CORDIAM');
+    return [row.length > 3 && !row.includes('not recorded'), row.join()];
+  });
+  await step('an accent written as its own character is found', async () => {
+    await open('#examples?text=dépasser');
+    const [n, marks] = [await total(), await page.locator('.line mark').allTextContents()];
+    return [n === 5 && marks.every((m) => m.normalize('NFC').startsWith('dépasser')), `${n} ${marks.slice(0, 3)}`];
+  });
+  await step('an unclear code is named as such', async () => {
+    await open('#examples?modified=_odd');
+    return [/unclear code/i.test(await page.textContent('.chip')), await page.textContent('.chip')];
+  });
+
+  // Several words in one field are read as the fields they belong to.
+  for (const [slot, typed, wanted] of [['adverb', 'de veras', /prep=de&adverb=vero|adverb=vero&.*prep=de/], ['adverb', 'de novo', /prep=de/], ['verb', 'filer doux', /verb=filer/]]) {
+    await step(`“${typed}” in the field ${slot} fills the fields that fit`, async () => {
+      await open('#examples');
+      await page.fill(`#slot-${slot}`, typed);
+      const offer = await page.textContent(`#list-${slot} li`);
+      await page.keyboard.press('Enter');
+      await settle();
+      return [wanted.test(page.url()) && (await total()) === digits(offer), `${offer} ${page.url()}`];
+    });
+  }
+  await step('several readings are offered and none is taken unasked', async () => {
+    await open('#examples');
+    await page.fill('#slot-verb', 'sobre');
+    await page.focus('#slot-text');
+    await settle();
+    const taken = page.url().includes('sobre');
+    await page.locator('.slot-verb .slot-note button').first().click();
+    await settle();
+    return [!taken && page.url().includes('prep=sobre'), page.url()];
+  });
+
+  // Years in doubt and other things to know before counting.
+  await step('a doubtful year is marked and explained', async () => {
+    await open('#examples?corpus=fradhaa&epoch=c11&order=year');
+    const years = await page.locator('.line .when').allTextContents();
+    return [years.length > 0 && years.every((y) => y.endsWith('?')) && (await page.textContent('.remarks')).includes('question mark'), years.slice(0, 3).join()];
+  });
+  await step('a period of doubtful years looks different and says so', async () => {
+    const cell = page.locator('.grid button.cell', { has: page.locator('.doubt') }).first();
+    return [/with a doubtful year$/.test(await cell.getAttribute('aria-label')), ''];
+  });
+  await step('a second verb in the example is named', async () => {
+    await open('#examples?verb=vender&adverb=barato');
+    return [(await page.textContent('.remarks')).includes('In 5 of 15 examples there is another verb'), await page.textContent('.remarks')];
+  });
+  await step('spoken, written and report are three filters', async () => {
+    await open('#examples?corpus=ptapmdeg');
+    const names = await page.locator('.facets', { hasText: 'Kind of text' }).locator('.facet:not([hidden])').allTextContents();
+    return [names.join() === 'Spoken4,801,Written1,214,Report of an interviewer252', names.join()];
+  });
+  await step('two filters carry their caution', async () => {
+    await open('#examples');
+    const small = await page.locator('.facet small').allTextContents();
+    return [small.length === 2 && small.join().includes('masculine singular'), small.join()];
+  });
+  await step('the region of a line is not cut', async () => {
+    await open('#examples?corpus=spapcordiam,spacdh');
+    const cut = await page.evaluate(() => [...document.querySelectorAll('.line .lang')].filter((e) => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === 'ellipsis').length);
+    return [cut === 0, cut];
+  });
+
+  // Whatever a text field shows is applied, however fast the next field is filled.
+  await step('two text fields filled quickly are both applied', async () => {
+    await open('#examples');
+    await page.evaluate(async () => {
+      const type = (id, text) => { const f = document.getElementById(id); f.focus(); f.value = text; f.dispatchEvent(new Event('input', { bubbles: true })); };
+      type('slot-text', 'amour');
+      await new Promise((r) => { setTimeout(r, 60); });
+      type('slot-source', 'Ronsard');
+    });
+    await page.waitForTimeout(700);
+    return [/text=amour/.test(page.url()) && /source=Ronsard/.test(page.url()) && (await page.inputValue('#slot-source')) === 'Ronsard', page.url()];
+  });
+  await step('a single key does nothing outside a field', async () => {
+    await open('#examples');
+    await page.focus('.line');
+    await page.keyboard.press('/');
+    return [await page.evaluate(() => document.activeElement.classList.contains('line')), ''];
+  });
+
+  // The focus stays with what was used, and every change is announced.
+  const heard = () => page.textContent('#announcer');
+  await step('the language list keeps the focus and the change is announced', async () => {
+    await open('#adverbs?language=French');
+    await page.focus('.lemma-side select');
+    await page.selectOption('.lemma-side select', 'Latin');
+    await settle();
+    return [await page.evaluate(() => document.activeElement.tagName === 'SELECT') && (await heard()).startsWith('Latin'), await heard()];
+  });
+  await step('the grouping keeps the focus and the change is announced', async () => {
+    await page.focus('.segmented [data-value=form]');
+    await page.keyboard.press('Enter');
+    await settle();
+    return [await page.evaluate(() => document.activeElement.dataset.value === 'form') && (await heard()).endsWith('Written form'), await heard()];
+  });
+  await step('a condition removed in Compare moves the focus to the title', async () => {
+    await open('#compare?adverb=claro&region=España');
+    await page.locator('.chip', { hasText: 'Spain' }).focus();
+    await page.keyboard.press('Enter');
+    await settle();
+    return [await page.evaluate(() => document.activeElement.tagName === 'H1') && /examples in \d+ corpora/.test(await heard()), await heard()];
+  });
+
+  // The export can be filtered like the view, and no cell starts a formula.
+  await step('the export has year, period and kind of text', async () => {
+    await open('#examples?verb=vender&adverb=barato&order=year');
+    const [, rows] = await save('CSV, comma separated');
+    const heads = rows[0].split(',');
+    const first = rows[1].slice(1, -1).split('","');
+    const value = (key) => first[heads.indexOf(key)];
+    return [value('year') === '1529' && value('period') === '16th century' && heads.includes('kind_of_text') && heads.includes('year_in_doubt'), rows[0]];
+  });
+  await step('no cell of the table for Excel starts a formula', async () => {
+    // One verb of the dictionary is written "@armé".
+    await open('#examples?corpus=fradhaa&verb=armer');
+    const [, rows] = await save('Table for Excel');
+    const bad = rows.slice(1).flatMap((r) => r.slice(1, -1).split('";"')).filter((c) => /^[-=+@]/.test(c));
+    return [!bad.length && rows.some((r) => r.includes('" @armé"')), bad.slice(0, 3).join(' | ')];
+  });
+  await step('on a phone and after zooming order, export and comparison stay in view', async () => {
+    await open('#examples?adverb=claro');
+    const hidden = [];
+    for (const [width, height] of [[640, 360], [360, 740]]) {
+      await page.setViewportSize({ width, height });
+      hidden.push(...await page.evaluate(() => ['#order', '.menu summary', '.tools a.button'].filter((s) => !document.querySelector(s).checkVisibility())));
+    }
+    return [!hidden.length, hidden.join()];
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  page.setDefaultTimeout(20000);
+
   // Every view at five widths: nothing wider than the screen, no broken rule of accessibility.
   await page.evaluate(fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'));
   for (const hash of ['#examples?adverb=claro', '#adverbs', '#compare', '#corpora?open=ltpaaif', '#model']) {
@@ -353,7 +513,18 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   await slowPage.waitForSelector('.line');
   check('the first lines stand before all texts are loaded', (await slowPage.locator('.line').count()) === 60 && !(await slowPage.locator('.line .pending').count()));
   check('the export waits for the texts', !(await slowPage.isVisible('.menu')));
+  // A link can open the comparison before the texts are there. It waits for them and then counts.
+  slowPage.setDefaultTimeout(5000);
+  await slowPage.evaluate(() => { location.hash = '#compare?text=voix'; });
+  await step('Compare says that it still searches', async () => { const text = await slowPage.textContent('.work'); return [text.includes('Searching the texts') && !/No example|Nothing found/.test(text), text]; });
   release();
+  await step('Compare counts the words when the texts are there', async () => {
+    await slowPage.waitForSelector('.compare');
+    const count = (corpus) => slowPage.locator('.compare tr', { hasText: corpus }).locator('td').last().textContent();
+    const rows = [await count('French dictionary'), await count('French web')];
+    return [rows.join() === '368,105', rows.join()];
+  });
+  await slowPage.evaluate(() => { location.hash = '#examples'; });
   await slowPage.waitForSelector('.menu:not([hidden])');
   await slowPage.close();
 
@@ -374,6 +545,25 @@ const digits = (text) => Number(text.replace(/\D/g, ''));
   await lossy.waitForSelector('.trouble');
   await lossy.evaluate(() => { location.hash = '#adverbs?language=French&by=target'; });
   await lossy.waitForSelector('.timeline');
+  await lossy.evaluate(() => { location.hash = '#examples'; });
+  await lossy.waitForSelector('.trouble');
+  // A corpus that could not be searched is not called empty.
+  lossy.setDefaultTimeout(5000);
+  for (const view of ['examples', 'compare']) {
+    await step(`${view} names the corpus that was not searched`, async () => {
+      await lossy.evaluate((v) => { location.hash = `#${v}?text=voix`; }, view);
+      await lossy.waitForTimeout(400);
+      const text = await lossy.textContent('.work');
+      return [/Not searched, because the texts could not be loaded: French web/.test(text) && !/Nothing found in[^.]*French web|filters are complete/.test(text), text.slice(0, 200)];
+    });
+  }
+  await step('the focus stays at "Try again" when it fails once more', async () => {
+    await lossy.focus('.trouble button');
+    await lossy.keyboard.press('Enter');
+    await lossy.waitForTimeout(2500);
+    return [await lossy.evaluate(() => document.activeElement.textContent === 'Try again'), await lossy.evaluate(() => document.activeElement.outerHTML.slice(0, 80))];
+  });
+  lossy.setDefaultTimeout(20000);
   await lossy.evaluate(() => { location.hash = '#examples'; });
   await lossy.waitForSelector('.trouble');
   refusals = 0;

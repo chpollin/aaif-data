@@ -54,15 +54,12 @@ function epochOf(year) {
   return century < FIRST_CENTURY || century > LAST_CENTURY ? UNDATED : PERIODS.length + century - FIRST_CENTURY;
 }
 
-/** Folds case, diacritics and apostrophes and keeps the length, so a match position fits the original text. */
-export function fold(text) {
-  let out = '';
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    out += c === '’' ? "'" : c < '\u0080' ? c.toLowerCase() : c.normalize('NFD')[0].toLowerCase()[0];
-  }
-  return out;
-}
+const foldedLetter = (c) => (c === '’' ? "'" : c < '\u0080' ? c.toLowerCase() : c.normalize('NFD')[0].toLowerCase()[0]);
+// Some web texts write an accent as a character of its own behind the letter.
+const isAccent = (c) => c > '\u02ff' && /\p{M}/u.test(c);
+
+/** Folds case, diacritics and apostrophes. */
+export const fold = (text) => [...text.normalize('NFC')].filter((c) => !isAccent(c)).map(foldedLetter).join('');
 
 /**
  * Text as the search compares it: folded, punctuation and spacing reduced to single spaces, one space
@@ -70,16 +67,16 @@ export function fold(text) {
  * every character in the original as well.
  */
 export function searchable(text, map) {
-  const folded = fold(text);
   let out = ' ';
   map?.push(0);
-  for (let i = 0; i < folded.length; i++) {
-    const c = folded[i];
+  for (let i = 0; i < text.length; i++) {
+    if (isAccent(text[i])) continue;
+    const c = foldedLetter(text[i]);
     const letter = /[\p{L}\p{N}]/u.test(c) || c === "'";
     if (letter) { out += c; map?.push(i); }
     if ((!letter || c === "'") && out.at(-1) !== ' ') { out += ' '; map?.push(i); }
   }
-  if (out.at(-1) !== ' ') { out += ' '; map?.push(folded.length); }
+  if (out.at(-1) !== ' ') { out += ' '; map?.push(text.length); }
   return out;
 }
 
@@ -175,6 +172,15 @@ export async function load() {
     if (!pairs.has(key)) { pairs.set(key, db.pairs.length); db.pairs.push([db.lemmaOf[i], db.formOf[i]]); }
     db.pairOf[i] = pairs.get(key);
   }
+  // The notes of 05_explorer.py on dates that are uncertain, contradicted or those of a modern edition.
+  db.doubtful = index.sources.map(([, , date]) => /\((uncertain|edition dated \d+|probably the year of a modern edition)\)$/.test(date));
+  // What a corpus uses at all decides whether an empty result says something about it.
+  db.used = index.corpus.map(() => Object.fromEntries(['kind', ...CATEGORY_KEYS].map((key) => [key, new Set()])));
+  for (let i = 0; i < n; i++) {
+    const used = db.used[db.corpusOf[i]];
+    for (const key of CATEGORY_KEYS) used[key].add(db.valueOf[key][db.codeOf[i]]);
+    used.kind.add(kindOf(i));
+  }
   db.american = index.units.map(([corpus, source]) => LANGUAGES[index.corpus[corpus]] === 'Spanish' && !['España', ''].includes(index.sources[source][4]));
   db.ids = Object.fromEntries(['lemmas', 'verbs', 'preps'].map((t) => [t, new Map(db[t].map((v, i) => [v, i]))]));
   // The first lines of the start view can be read before the texts of all corpora have arrived.
@@ -237,9 +243,34 @@ function byExampleId(id) {
 }
 
 export const CATEGORY_KEYS = ['target', 'semantic', 'structure', 'inflection', 'pp', 'modified', 'coordinated', 'reduplicated'];
-export const LIST_KEYS = ['corpus', 'epoch', 'region', ...CATEGORY_KEYS];
+export const LIST_KEYS = ['corpus', 'epoch', 'region', 'kind', ...CATEGORY_KEYS];
 export const WORD_KEYS = ['adverb', 'verb', 'prep', 'text', 'source', 'form', 'example'];
 const regionOf = (i) => db.sources[db.units[db.unitOf[i]][1]][4];
+/** The kind of text, which only the Brazilian and the Latin bibliography note. */
+export const KINDS = { spoken: 'Spoken', written: 'Written', report: 'Report of an interviewer', Prose: 'Prose', Poetry: 'Poetry', Drama: 'Drama' };
+const kindOf = (i) => db.sources[db.units[db.unitOf[i]][1]][5] || '_none';
+export const isDoubtful = (unit) => db.doubtful[db.units[unit][1]];
+
+/** Whether no example of a corpus has a value of this category. */
+export const neverRecorded = (corpus, key) => db.used[corpus][key].size === 1 && db.used[corpus][key].has('_none');
+
+/**
+ * Whether the annotators of a corpus recorded a value: true, false, or undefined when neither the examples
+ * nor the header of the corpus say so. The whole corpus decides, never a selection.
+ */
+export function isRecorded(corpus, key, value) {
+  if (db.used[corpus][key].has(value) || value === '_none' || value === '_odd') return true;
+  if (neverRecorded(corpus, key)) return false;
+  const declared = db.meta[corpus].declared?.[key];
+  return Array.isArray(declared) ? declared.includes(value) : undefined;
+}
+
+/** The conditions of a query that a corpus never recorded, so that its silence says nothing. */
+export function unrecorded(query, corpus) {
+  const never = ['kind', ...CATEGORY_KEYS].filter((key) => query[key]?.length && query[key].every((v) => isRecorded(corpus, key, v) === false));
+  if (query.prep && !never.includes('pp') && isRecorded(corpus, 'pp', 'p') === false) never.push('prep');
+  return never;
+}
 
 /**
  * Filters all adverbs in one pass. A record that fails exactly one group still counts for that group,
@@ -267,6 +298,7 @@ export function run(query) {
     const s = new Set(query.region);
     add('region', (i) => s.has(regionOf(i)) || (s.has(AMERICA) && db.american[db.unitOf[i]]));
   }
+  if (has('kind')) { const s = new Set(query.kind); add('kind', (i) => s.has(kindOf(i))); }
   if (query.source) {
     const search = needles(query.source);
     const pass = db.sources.map(([author, title]) => { const text = searchable(`${author} ${title}`); return search.some((n) => text.includes(n)); });
@@ -285,15 +317,22 @@ export function run(query) {
   }
   if (query.verb) { const id = db.ids.verbs.get(query.verb) ?? -1; add('verb', (i) => db.units[db.unitOf[i]][2].includes(id)); }
   if (query.prep) { const id = db.ids.preps.get(query.prep) ?? -1; add('prep', (i) => db.units[db.unitOf[i]][3] === id); }
-  if (query.text) { const search = needles(query.text, query.whole); add('text', (i) => { const text = foldedText(db.unitOf[i]); return search.some((n) => text.includes(n)); }); }
+  if (query.text) {
+    const search = needles(query.text, query.whole);
+    // A corpus whose file did not arrive counts as not searched, although its first lines are here.
+    const unread = new Set(db.textsMissing.map((k) => db.corpus.indexOf(k)));
+    add('text', (i) => { if (unread.has(db.corpusOf[i])) return false; const text = foldedText(db.unitOf[i]); return search.some((n) => text.includes(n)); });
+  }
   tests.sort(([a], [b]) => isPlace(a) - isPlace(b));
 
   const hits = [];
   const counts = {
-    region: {}, pair: new Int32Array(db.pairs.length), adverb: new Int32Array(db.lemmas.length), verb: new Int32Array(db.verbs.length), prep: new Int32Array(db.preps.length),
+    region: {}, kind: {}, pair: new Int32Array(db.pairs.length), adverb: new Int32Array(db.lemmas.length), verb: new Int32Array(db.verbs.length), prep: new Int32Array(db.preps.length),
     cells: db.corpus.map(() => new Int32Array(EPOCHS.length)),
     // What the filters other than corpus and period find in every corpus and period.
     reach: db.corpus.map(() => new Int32Array(EPOCHS.length)),
+    // Those of them whose year is in doubt.
+    doubt: db.corpus.map(() => new Int32Array(EPOCHS.length)),
   };
   const codeCounts = Object.fromEntries(CATEGORY_KEYS.map((k) => [k, new Int32Array(db.codes.length)]));
   for (let i = 0; i < db.n; i++) {
@@ -306,7 +345,10 @@ export function run(query) {
       failed = group;
       if (++fails > 1 && !reached) break;
     }
-    if (reached) counts.reach[db.corpusOf[i]][db.epochOf[i]]++;
+    if (reached) {
+      counts.reach[db.corpusOf[i]][db.epochOf[i]]++;
+      if (isDoubtful(db.unitOf[i])) counts.doubt[db.corpusOf[i]][db.epochOf[i]]++;
+    }
     if (fails > 1) continue;
     const unit = db.units[db.unitOf[i]];
     if (!fails) {
@@ -320,6 +362,7 @@ export function run(query) {
       if (region) counts.region[region] = (counts.region[region] ?? 0) + 1;
       if (db.american[db.unitOf[i]]) counts.region[AMERICA] = (counts.region[AMERICA] ?? 0) + 1;
     }
+    if ((!fails || failed === 'kind') && kindOf(i) !== '_none') counts.kind[kindOf(i)] = (counts.kind[kindOf(i)] ?? 0) + 1;
     if (!fails || failed === 'verb') for (const v of new Set(unit[2])) counts.verb[v]++;
     if (!fails || failed === 'prep') counts.prep[unit[3]]++;
   }
@@ -331,6 +374,52 @@ export function run(query) {
   return { hits, counts };
 }
 
+/** Words of a table that a reader may mean, in any spelling of case and accents. */
+const spelled = (table, word) => db[table].filter((w) => w && fold(w) === word);
+
+/** Adverbs that are or have a written form like this word, each with that form where it differs. */
+function adverbsLike(word) {
+  const found = new Map(spelled('lemmas', word).map((lemma) => [lemma, '']));
+  for (const [lemma, form] of db.pairs) {
+    const name = db.lemmas[lemma];
+    if (name && !found.has(name) && fold(db.forms[form]) === word) found.set(name, db.forms[form]);
+  }
+  return [...found];
+}
+
+/**
+ * Reads what was typed into one field as words of several fields: "de veras" is a preposition with an
+ * adverb, "filer doux" a verb with an adverb, and "doux" alone may stand in the wrong field.
+ * Returns the conditions that find something, with the number of their examples.
+ */
+export function interpret(text, query = {}) {
+  const words = fold(text).trim().split(/\s+/).filter(Boolean);
+  const rest = { ...query, example: '' };
+  const readings = [];
+  const add = (patch) => {
+    const n = run({ ...rest, ...patch }).hits.length;
+    if (n) readings.push({ patch, n });
+  };
+  const adverb = (word, other, formFirst) => {
+    for (const [lemma, form] of adverbsLike(word)) {
+      const both = [{ ...other, adverb: lemma, form: '' }, ...(form ? [{ ...other, adverb: lemma, form }] : [])];
+      (formFirst ? both.reverse() : both).forEach(add);
+    }
+  };
+  if (words.length === 1) {
+    spelled('verbs', words[0]).forEach((verb) => add({ verb }));
+    spelled('preps', words[0]).forEach((prep) => add({ prep }));
+    adverb(words[0], {}, true);
+  }
+  for (let at = 1; at < words.length; at++) {
+    const [left, right] = [words.slice(0, at).join(' '), words.slice(at).join(' ')];
+    // Old spellings such as "de beras" belong to the same phrase, so the lemma comes first here.
+    for (const prep of spelled('preps', left)) adverb(right, { prep }, false);
+    for (const verb of spelled('verbs', left)) adverb(right, { verb }, true);
+  }
+  return readings;
+}
+
 export const everything = () => (db.everything ??= run({}));
 
 /**
@@ -340,7 +429,7 @@ export const everything = () => (db.everything ??= run({}));
 export function checked(query) {
   const clean = { ...query };
   const unknown = [];
-  const known = { corpus: db.corpus, epoch: EPOCHS.map((e) => e.key), region: Object.keys(everything().counts.region) };
+  const known = { corpus: db.corpus, epoch: EPOCHS.map((e) => e.key), region: Object.keys(everything().counts.region), kind: Object.keys(KINDS) };
   for (const key of CATEGORY_KEYS) known[key] = Object.keys(everything().counts[key]);
   for (const key of LIST_KEYS) {
     if (!query[key]) continue;
@@ -357,6 +446,7 @@ export function checked(query) {
 
 export function valueLabel(category, value) {
   if (category === 'region') return regionName(value);
+  if (category === 'kind') return KINDS[value] ?? 'Not recorded';
   if (value === '_none') return 'Not recorded';
   if (value === '_odd') return 'Unclear code';
   return db.category[category].values[value];
@@ -374,10 +464,10 @@ export function source(unit) {
   return { author, title, date, year, place, type, url };
 }
 
-/** The year as a reader needs it, or the Latin period. */
+/** The year as a reader needs it, or the Latin period. A question mark follows a year in doubt. */
 export function yearLabel(unit) {
   const { year } = source(unit);
-  return year === null ? 'n.d.' : year < 0 ? PERIODS[year + PERIODS.length] : String(year);
+  return year === null ? 'n.d.' : year < 0 ? PERIODS[year + PERIODS.length] : `${year}${isDoubtful(unit) ? '?' : ''}`;
 }
 
 export const verbsOf = (unit) => db.units[unit][2].map((v) => db.verbs[v]);
@@ -499,4 +589,9 @@ export const MEANINGS = {
   'modified.m': 'Another adverb intensifies or limits it',
   'coordinated.c': 'Joined with a second adverb of the same function',
   'reduplicated.r': 'The same adverb said twice',
+};
+/** What a reader has to know before relying on a number, shown beside the filter itself. */
+export const CAUTIONS = {
+  'inflection.u': 'Also masculine singular',
+  'target.s': 'Use varies by corpus',
 };

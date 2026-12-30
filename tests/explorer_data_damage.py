@@ -42,6 +42,16 @@ def _regions(index: dict, _texts: dict) -> None:
         source[4] = "Spain"
 
 
+def _kinds(index: dict, _texts: dict) -> None:
+    for source in index["sources"]:
+        source[5] = source[5].replace("report", "written")
+
+
+def _modern_years(index: dict, _texts: dict) -> None:
+    for source in index["sources"]:
+        source[2] = source[2].replace(" (probably the year of a modern edition)", "")
+
+
 def _contexts(position: int) -> Callable[[dict, dict], None]:
     def damage(_index: dict, texts: dict) -> None:
         for text in texts["spacdh"]:
@@ -70,6 +80,8 @@ DAMAGES: dict[str, Callable[[dict, dict], None]] = {
     "meanings rotated": lambda index, _: _rotate(index["meanings"]),
     "years set to 1850": _years,
     "one region for all": _regions,
+    "reports counted as written": _kinds,
+    "note on modern editions removed": _modern_years,
     "verbs removed": _each_unit(2, []),
     "prepositions made equal": _each_unit(3, 0),
     "one adverb removed": lambda index, _: index["adverbs"].pop(),
