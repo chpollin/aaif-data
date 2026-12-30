@@ -21,6 +21,7 @@ from lxml import etree
 ROOT = Path(__file__).parent
 DATA = ROOT / "explorer" / "data"
 TEI = "{http://www.tei-c.org/ns/1.0}"
+NS = {"t": "http://www.tei-c.org/ns/1.0"}
 XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
 NOT_TEXT = {f"{TEI}{name}" for name in ("bibl", "interpGrp", "note", "list")}
 LATIN_PERIODS = {"early": -3, "classical": -2, "imperial": -1}
@@ -86,6 +87,15 @@ def _bibliography(corpus: str) -> dict[str, tuple]:
         if bibl.get(XML_ID):
             title, date, address, city, country = values
             start = re.search("https?://", address)
+            # What speaks against a date in the bibliography has to stand beside it.
+            of_edition = _year(
+                "".join(bibl.xpath("string(t:edition/t:date)", namespaces=NS))
+            )
+            certain = bibl.xpath("not(t:date[last()]/@cert = 'low')", namespaces=NS)
+            if of_edition and (_year(date) or 0) > of_edition:
+                date += f" (edition dated {of_edition})"
+            elif date and not certain:
+                date += " (uncertain)"
             records[bibl.get(XML_ID)] = (
                 title,
                 date,

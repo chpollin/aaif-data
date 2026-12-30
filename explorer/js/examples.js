@@ -465,7 +465,7 @@ function matrixFigure(toggle, change) {
       if (stops[0]?.hidden) { stops[0].tabIndex = -1; columns[0].tabIndex = 0; }
       const pale = cellsOf((reach, inside) => reach && !inside);
       const bare = cellsOf((reach) => !reach);
-      explanation = `${words ? 'Larger dots mean more examples of your selection.' : 'Larger dots mean more examples.'} They show what was collected, not how common a usage was.${pale ? ' Pale dots lie outside the corpora and periods you chose.' : ''}${bare ? ' Tiny pale dots mark where only other examples were collected.' : ''} ${nothingIn(none)}`;
+      explanation = `${words ? 'Larger dots mean more examples of your selection.' : 'Larger dots mean more examples.'} They show what was collected, not how common a usage was. The years are those of the bibliography, which for some older texts names only a modern edition.${pale ? ' Pale dots lie outside the corpora and periods you chose.' : ''}${bare ? ' Tiny pale dots mark where only other examples were collected.' : ''} ${nothingIn(none)}`;
       caption.textContent = explanation;
       columns.forEach((b, c) => b.setAttribute('aria-pressed', String(query.epoch?.includes(EPOCHS[c].key) ?? false)));
       for (const { cell, corpus, c, key, epoch } of cells) {

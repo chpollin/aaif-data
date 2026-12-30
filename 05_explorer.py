@@ -114,6 +114,18 @@ def _year(date: str) -> int | None:
     return year if year and 100 < year <= LATEST_YEAR else None
 
 
+def _date_note(bibl: etree._Element, year: int | None) -> str:
+    """What the bibliography itself says against the date of a source.
+
+    The date is shown as it stands, because only the linguists can correct it.
+    """
+    edition = _year(_text(bibl.find(f"{TEI}edition/{TEI}date")))
+    if year and edition and year > edition:
+        return f" (edition dated {edition})"
+    dates = bibl.findall(f"{TEI}date")
+    return " (uncertain)" if dates and dates[-1].get("cert") == "low" else ""
+
+
 def _sources(path: Path, corpus: str) -> dict[str, list]:
     sources = {}
     for bibl in _parse(path).iter(f"{TEI}bibl"):
@@ -136,7 +148,7 @@ def _sources(path: Path, corpus: str) -> dict[str, list]:
         sources[key] = [
             author,
             field.get("title", ""),
-            date,
+            date + _date_note(bibl, _year(date)) if date else "",
             _year(date),
             field.get("settlement") or field.get("country", ""),
             field.get("term", ""),
